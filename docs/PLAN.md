@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.4
+**Current step:** 1.5
 
 ---
 
@@ -375,7 +375,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `Category` and `Product` entities, Spring Data repositories, `ddl-auto=validate`.
   Learn: entity mapping, `@ManyToOne`, lazy loading, how a repository interface becomes working code.
 
-- [ ] **1.4 Read endpoints**
+- [x] **1.4 Read endpoints**
   Build: `GET /products`, `GET /products/{id}`, `GET /categories`; DTO records; the first `.http` file.
   Learn: the controller → service → repository layers, why DTOs and not entities in the API.
 

@@ -1,0 +1,16 @@
+# catalog-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+
+### All products
+GET {{catalog}}/products
+
+### One product
+GET {{catalog}}/products/1
+
+### A product that does not exist -> 404
+GET {{catalog}}/products/999999
+
+### Not a number -> 400
+GET {{catalog}}/products/abc
+
+### All categories, sorted by name
+GET {{catalog}}/categories
