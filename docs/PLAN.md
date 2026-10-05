@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.2
+**Current step:** 1.3
 
 ---
 
@@ -367,7 +367,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `catalog-service` module, main class, `application.properties` (port 8081), `GET /ping`, IntelliJ run configuration.
   Learn: what `@SpringBootApplication` does, auto-configuration, the embedded Tomcat.
 
-- [ ] **1.2 Database connection and the first Flyway migration**
+- [x] **1.2 Database connection and the first Flyway migration**
   Build: datasource settings, `V1__create_catalog_tables.sql` (`category`, `product`).
   Learn: how Flyway versions the schema, the `flyway_schema_history` table, why an applied migration is never edited.
 
