@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.7
+**Current step:** 1.8
 
 ---
 
@@ -293,7 +293,8 @@ catalog-service/src/main/java/com/shop/catalog/
 ├── product/        # ProductController, ProductService, Product, ProductRepository, DTOs
 ├── category/
 ├── stock/
-└── config/         # security, error handling, etc.
+├── error/          # our exceptions + the global error handler
+└── config/         # security, etc.
 ```
 
 ---
@@ -387,7 +388,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `POST`, `PUT` and `DELETE` for products and categories, request DTOs with Bean Validation.
   Learn: `@Valid`, constraint annotations, HTTP status codes (201, 204), the `Location` header.
 
-- [ ] **1.7 Error handling**
+- [x] **1.7 Error handling**
   Build: `@RestControllerAdvice`, a `NotFoundException`, `ProblemDetail` responses.
   Learn: RFC 9457 problem details, consistent error responses.
 

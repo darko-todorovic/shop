@@ -2,16 +2,14 @@ package com.shop.catalog.product;
 
 import com.shop.catalog.category.Category;
 import com.shop.catalog.category.CategoryRepository;
+import com.shop.catalog.error.BadRequestException;
+import com.shop.catalog.error.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true) // every public method runs in a read-only transaction; lazy loading works inside it
@@ -38,9 +36,8 @@ public class ProductService {
                 .map(ProductResponse::from);
     }
 
-    public Optional<ProductResponse> findById(Long id) {
-        return productRepository.findById(id)
-                .map(ProductResponse::from);
+    public ProductResponse findById(Long id) {
+        return ProductResponse.from(findProduct(id));
     }
 
     @Transactional // a method annotation wins over the class one: this method may write
@@ -52,8 +49,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse update(Long id, ProductRequest request) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product " + id + " not found"));
+        Product product = findProduct(id);
         Category category = findCategory(request.categoryId());
         product.update(request.name(), request.description(), request.price(), request.stock(), category);
         // No save() needed: Hibernate notices the change and sends the UPDATE at commit ("dirty checking")
@@ -62,14 +58,17 @@ public class ProductService {
 
     @Transactional
     public void delete(Long id) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product " + id + " not found"));
-        productRepository.delete(product);
+        productRepository.delete(findProduct(id));
+    }
+
+    private Product findProduct(Long id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Product " + id + " not found"));
     }
 
     // The category comes from the request body, so a wrong id is the client's mistake: 400, not 404
     private Category findCategory(Long categoryId) {
         return categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category " + categoryId + " does not exist"));
+                .orElseThrow(() -> new BadRequestException("Category " + categoryId + " does not exist"));
     }
 }

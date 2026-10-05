@@ -1,10 +1,10 @@
 package com.shop.catalog.category;
 
+import com.shop.catalog.error.ConflictException;
+import com.shop.catalog.error.NotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -53,20 +53,27 @@ public class CategoryService {
         try {
             categoryRepository.delete(category);
             // Send the DELETE now instead of at commit, so a foreign key error is thrown here, inside the try
+            /*
+              FIXME Maybe we should avoid this anti-pattern and to this (but this is a good example of flush() usage):
+              if (productRepository.existsByCategoryId(id)) {
+                    throw new ConflictException("Category " + id + " still has products");
+                }
+              categoryRepository.delete(category);
+             */
             categoryRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category " + id + " still has products");
+            throw new ConflictException("Category " + id + " still has products");
         }
     }
 
     private Category findCategory(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category " + id + " not found"));
+                .orElseThrow(() -> new NotFoundException("Category " + id + " not found"));
     }
 
     private void checkNameIsFree(String name) {
         if (categoryRepository.existsByName(name)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category '" + name + "' already exists");
+            throw new ConflictException("Category '" + name + "' already exists");
         }
     }
 }

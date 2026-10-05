@@ -1,5 +1,6 @@
 package com.shop.catalog.product;
 
+import com.shop.catalog.error.BadRequestException;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
@@ -47,10 +47,9 @@ public class ProductController {
         return new PagedModel<>(productService.search(categoryId, q, pageable));
     }
 
-    // ResponseEntity.of: 200 with the product, or 404 when the Optional is empty
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResponse> findById(@PathVariable Long id) {
-        return ResponseEntity.of(productService.findById(id));
+    public ProductResponse findById(@PathVariable Long id) {
+        return productService.findById(id);
     }
 
     // @Valid: check the annotations in ProductRequest before this method runs; if any fails -> 400
@@ -79,8 +78,7 @@ public class ProductController {
     private static void checkSortFields(Sort sort) {
         for (Sort.Order order : sort) {
             if (!SORTABLE_FIELDS.contains(order.getProperty())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Cannot sort by '" + order.getProperty() + "'. Allowed: " + SORTABLE_FIELDS);
+                throw new BadRequestException("Cannot sort by '" + order.getProperty() + "'. Allowed: " + SORTABLE_FIELDS);
             }
         }
     }

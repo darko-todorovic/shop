@@ -59,7 +59,7 @@ Content-Type: application/json
 ### Delete the product created above -> 204
 DELETE {{catalog}}/products/{{productId}}
 
-### Invalid product -> 400 (the details are in the service log until step 1.7)
+### Invalid product -> 400 with the list of invalid fields
 POST {{catalog}}/products
 Content-Type: application/json
 
