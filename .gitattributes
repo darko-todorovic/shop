@@ -1,0 +1,10 @@
+# Store text files with LF line endings in git; Git converts them for your OS on checkout
+* text=auto
+
+# Shell scripts must keep LF, even on Windows, or they fail in Git Bash and Linux
+mvnw    text eol=lf
+*.sh    text eol=lf
+
+# Windows scripts need CRLF
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
