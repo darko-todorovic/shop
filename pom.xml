@@ -24,8 +24,9 @@
         <spring-cloud.version>2025.1.3</spring-cloud.version>
     </properties>
 
-    <!-- Each service becomes a module here when we create it (catalog-service in step 1.1) -->
+    <!-- Each service becomes a module here when we create it -->
     <modules>
+        <module>catalog-service</module>
     </modules>
 
     <dependencyManagement>

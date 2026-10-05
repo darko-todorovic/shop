@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.1
+**Current step:** 1.2
 
 ---
 
@@ -268,8 +268,8 @@ shop/
 │   ├── postgres/init.sql        # creates the catalog, orders, payments databases
 │   └── keycloak/shop-realm.json # realm export, imported on startup
 ├── config-repo/                 # files served by config-server
-│   ├── application.yml          # shared by all services
-│   ├── catalog-service.yml
+│   ├── application.properties   # shared by all services
+│   ├── catalog-service.properties
 │   └── ...
 ├── http/                        # IntelliJ HTTP Client requests
 │   ├── http-client.env.json
@@ -340,6 +340,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | Redis used two ways | As a cache in catalog, and as the main storage in cart |
 | Gateway built late | Learn each service directly first, then add the single entry point |
 | No Lombok, no MapStruct | Nothing generated or hidden. Every line can be read and studied |
+| `.properties` files for Spring settings, not YAML | Your preference. Applies to every service and to `config-repo/` (Docker Compose stays YAML, as it has no alternative) |
 | Package by feature | Code that changes together stays together |
 | Single currency (EUR), `BigDecimal` | Keeps the money logic simple. Stripe gets cents |
 | Angular frontend last | The API is complete and stable before the UI is built on top of it |
@@ -362,8 +363,8 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 1: catalog-service, the first microservice
 
-- [ ] **1.1 First Spring Boot app**
-  Build: `catalog-service` module, main class, `application.yml` (port 8081), `GET /ping`, IntelliJ run configuration.
+- [x] **1.1 First Spring Boot app**
+  Build: `catalog-service` module, main class, `application.properties` (port 8081), `GET /ping`, IntelliJ run configuration.
   Learn: what `@SpringBootApplication` does, auto-configuration, the embedded Tomcat.
 
 - [ ] **1.2 Database connection and the first Flyway migration**
@@ -463,7 +464,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Learn: central configuration, the `/{application}/{profile}` endpoint, which setting wins when two sources disagree.
 
 - [ ] **5.2 All settings in the config repo**
-  Build: move cart's settings; shared `application.yml` vs per-service files; profile-specific files; tests run without the Config Server.
+  Build: move cart's settings; shared `application.properties` vs per-service files; profile-specific files; tests run without the Config Server.
   Learn: organizing shared and service-specific settings.
 
 - [ ] **5.3 Eureka server**
