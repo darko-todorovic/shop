@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.3
+**Current step:** 1.4
 
 ---
 
@@ -371,7 +371,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: datasource settings, `V1__create_catalog_tables.sql` (`category`, `product`).
   Learn: how Flyway versions the schema, the `flyway_schema_history` table, why an applied migration is never edited.
 
-- [ ] **1.3 JPA entities and repositories**
+- [x] **1.3 JPA entities and repositories**
   Build: `Category` and `Product` entities, Spring Data repositories, `ddl-auto=validate`.
   Learn: entity mapping, `@ManyToOne`, lazy loading, how a repository interface becomes working code.
 
