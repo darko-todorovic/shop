@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 0.2
+**Current step:** 1.1
 
 ---
 
@@ -356,7 +356,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: git repository, `.gitignore`, root `pom.xml` (aggregator, Java 25, Spring Boot parent, Spring Cloud BOM), Maven Wrapper, `README.md`, first commit (including this plan). Check your IntelliJ edition.
   Learn: Maven multi-module projects, parent vs aggregator POM, BOMs and dependency management.
 
-- [ ] **0.2 Postgres in Docker**
+- [x] **0.2 Postgres in Docker**
   Build: `docker/compose.yml` with Postgres on 5433, an init script that creates the `catalog`, `orders` and `payments` databases and their users. Connect from IntelliJ's Database tool.
   Learn: Docker Compose services, port mapping, volumes, init scripts, database-per-service.
 

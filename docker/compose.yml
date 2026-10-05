@@ -1,0 +1,25 @@
+# Infrastructure for local development.
+# The microservices are NOT here: they run on your machine, started from IntelliJ.
+
+name: shop
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: shop-postgres
+    environment:
+      POSTGRES_USER: postgres          # superuser, only for administration
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"                    # your machine 5433 -> container 5432 (5432 is taken by the Windows PostgreSQL)
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

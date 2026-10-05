@@ -9,6 +9,14 @@ The project is built step by step. The architecture, the decisions and every dev
 - JDK 25
 - Docker Desktop
 
+## Infrastructure
+
+```shell
+docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433)
+docker compose -f docker/compose.yml down      # stop, data is kept
+docker compose -f docker/compose.yml down -v   # stop and delete all data
+```
+
 ## Build
 
 ```shell
