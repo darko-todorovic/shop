@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.5
+**Current step:** 1.6
 
 ---
 
@@ -379,7 +379,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `GET /products`, `GET /products/{id}`, `GET /categories`; DTO records; the first `.http` file.
   Learn: the controller → service → repository layers, why DTOs and not entities in the API.
 
-- [ ] **1.5 Paging, sorting, filtering, search**
+- [x] **1.5 Paging, sorting, filtering, search**
   Build: `Pageable` parameters, filter by category, search by name, stable JSON for pages.
   Learn: Spring Data paging, query methods, query parameters.
 

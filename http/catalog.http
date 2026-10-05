@@ -1,7 +1,25 @@
 # catalog-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
 
-### All products
+### Products: first page, 20 per page, sorted by name (the defaults)
 GET {{catalog}}/products
+
+### Sorted by price, most expensive first
+GET {{catalog}}/products?sort=price,desc
+
+### Second page with 2 products per page, cheapest first
+GET {{catalog}}/products?page=1&size=2&sort=price
+
+### Only one category
+GET {{catalog}}/products?categoryId=1
+
+### Search by name (case-insensitive, anywhere in the name)
+GET {{catalog}}/products?q=key
+
+### Filter and search together
+GET {{catalog}}/products?categoryId=2&q=c
+
+### Sorting by a field that is not allowed -> 400
+GET {{catalog}}/products?sort=description
 
 ### One product
 GET {{catalog}}/products/1
