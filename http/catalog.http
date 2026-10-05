@@ -30,5 +30,79 @@ GET {{catalog}}/products/999999
 ### Not a number -> 400
 GET {{catalog}}/products/abc
 
+### Create a product -> 201 + Location header. The script below remembers the new id as {{productId}}
+POST {{catalog}}/products
+Content-Type: application/json
+
+{
+  "name": "Rubik Cube",
+  "description": "3x3, speed edition",
+  "price": 12.50,
+  "stock": 30,
+  "categoryId": 3
+}
+
+> {% client.global.set("productId", response.body.id); %}
+
+### Replace the product created above (PUT sends every field)
+PUT {{catalog}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "name": "Rubik Cube",
+  "description": "3x3, speed edition",
+  "price": 14.90,
+  "stock": 25,
+  "categoryId": 3
+}
+
+### Delete the product created above -> 204
+DELETE {{catalog}}/products/{{productId}}
+
+### Invalid product -> 400 (the details are in the service log until step 1.7)
+POST {{catalog}}/products
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": -5,
+  "categoryId": 3
+}
+
 ### All categories, sorted by name
 GET {{catalog}}/categories
+
+### One category
+GET {{catalog}}/categories/1
+
+### Create a category -> 201 + Location header
+POST {{catalog}}/categories
+Content-Type: application/json
+
+{
+  "name": "Toys"
+}
+
+> {% client.global.set("categoryId", response.body.id); %}
+
+### Rename the category created above
+PUT {{catalog}}/categories/{{categoryId}}
+Content-Type: application/json
+
+{
+  "name": "Toys & Kids"
+}
+
+### Delete the category created above -> 204
+DELETE {{catalog}}/categories/{{categoryId}}
+
+### Delete a category that still has products -> 409
+DELETE {{catalog}}/categories/1
+
+### Create a category that already exists -> 409
+POST {{catalog}}/categories
+Content-Type: application/json
+
+{
+  "name": "Books"
+}

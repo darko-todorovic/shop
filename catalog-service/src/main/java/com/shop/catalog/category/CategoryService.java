@@ -1,7 +1,10 @@
 package com.shop.catalog.category;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -19,5 +22,51 @@ public class CategoryService {
         return categoryRepository.findAllByOrderByNameAsc().stream()
                 .map(CategoryResponse::from)
                 .toList();
+    }
+
+    public CategoryResponse findById(Long id) {
+        return CategoryResponse.from(findCategory(id));
+    }
+
+    @Transactional // a method annotation wins over the class one: this method may write
+    public CategoryResponse create(CategoryRequest request) {
+        checkNameIsFree(request.name());
+        Category category = categoryRepository.save(new Category(request.name()));
+        return CategoryResponse.from(category);
+    }
+
+    @Transactional
+    public CategoryResponse update(Long id, CategoryRequest request) {
+        Category category = findCategory(id);
+        if (!category.getName().equals(request.name())) {
+            checkNameIsFree(request.name());
+        }
+        category.rename(request.name());
+        // No save() needed: the category was loaded in this transaction, so Hibernate notices
+        // the change and sends the UPDATE when the transaction commits ("dirty checking")
+        return CategoryResponse.from(category);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Category category = findCategory(id);
+        try {
+            categoryRepository.delete(category);
+            // Send the DELETE now instead of at commit, so a foreign key error is thrown here, inside the try
+            categoryRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category " + id + " still has products");
+        }
+    }
+
+    private Category findCategory(Long id) {
+        return categoryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category " + id + " not found"));
+    }
+
+    private void checkNameIsFree(String name) {
+        if (categoryRepository.existsByName(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category '" + name + "' already exists");
+        }
     }
 }

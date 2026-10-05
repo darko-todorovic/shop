@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 // One row of the "product" table
 @Entity
@@ -41,10 +42,20 @@ public class Product {
     public Product(String name, String description, BigDecimal price, int stock, Category category) {
         this.name = name;
         this.description = description;
-        this.price = price;
+        this.price = price.setScale(2); // always 2 decimals, like NUMERIC(10, 2): 1 becomes 1.00
         this.stock = stock;
         this.category = category;
-        this.createdAt = Instant.now();
+        // Postgres stores microseconds; without truncating, the value in memory would differ from the stored one
+        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    // All fields a client may change, in one method: a product is never left half-updated
+    public void update(String name, String description, BigDecimal price, int stock, Category category) {
+        this.name = name;
+        this.description = description;
+        this.price = price.setScale(2); // always 2 decimals, like NUMERIC(10, 2): 1 becomes 1.00
+        this.stock = stock;
+        this.category = category;
     }
 
     public Long getId() {

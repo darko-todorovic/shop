@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.6
+**Current step:** 1.7
 
 ---
 
@@ -383,7 +383,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `Pageable` parameters, filter by category, search by name, stable JSON for pages.
   Learn: Spring Data paging, query methods, query parameters.
 
-- [ ] **1.6 Create, update, delete + validation**
+- [x] **1.6 Create, update, delete + validation**
   Build: `POST`, `PUT` and `DELETE` for products and categories, request DTOs with Bean Validation.
   Learn: `@Valid`, constraint annotations, HTTP status codes (201, 204), the `Location` header.
 

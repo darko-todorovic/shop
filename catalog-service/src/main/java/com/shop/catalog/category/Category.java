@@ -30,4 +30,8 @@ public class Category {
     public String getName() {
         return name;
     }
+
+    public void rename(String name) {
+        this.name = name;
+    }
 }

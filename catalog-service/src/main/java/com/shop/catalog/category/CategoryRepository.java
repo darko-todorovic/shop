@@ -9,4 +9,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     // Spring Data builds the query from the method name: ... ORDER BY name ASC
     List<Category> findAllByOrderByNameAsc();
+
+    // ... WHERE name = ?  (returns true/false instead of rows)
+    boolean existsByName(String name);
 }
