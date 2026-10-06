@@ -110,6 +110,14 @@ class CatalogApiIntegrationTest {
     }
 
     @Test
+    void apiDocumentationIsAvailable() {
+        assertThat(mvc.get().uri("/v3/api-docs"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.info.title").isEqualTo("Catalog API");
+    }
+
+    @Test
     void duplicateCategoryNameIsAConflict() {
         assertThat(mvc.post().uri("/categories")
                 .contentType(MediaType.APPLICATION_JSON)

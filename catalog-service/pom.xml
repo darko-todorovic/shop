@@ -22,6 +22,13 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
+        <!-- OpenAPI description generated from our code (/v3/api-docs) + Swagger UI (/swagger-ui.html).
+             No version here: it comes from dependencyManagement in the root pom.xml -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+
         <!-- Bean Validation (Hibernate Validator): @NotBlank, @Size, ... on request DTOs -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

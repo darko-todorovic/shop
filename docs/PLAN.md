@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.11
+**Current step:** 2.1
 
 ---
 
@@ -404,7 +404,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `@WebMvcTest` + `MockMvcTester` with a mocked service.
   Learn: test slices, what to test where (the test pyramid).
 
-- [ ] **1.11 API docs**
+- [x] **1.11 API docs**
   Build: springdoc-openapi, Swagger UI, `@Tag` / `@Operation` descriptions.
   Learn: the OpenAPI spec, `/v3/api-docs`, docs generated from code.
 

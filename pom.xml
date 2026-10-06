@@ -22,6 +22,8 @@
     <properties>
         <java.version>25</java.version>
         <spring-cloud.version>2025.1.3</spring-cloud.version>
+        <!-- Not managed by Spring Boot, so we choose it ourselves. 3.1.x is built for Spring Boot 4.1 -->
+        <springdoc.version>3.1.1</springdoc.version>
     </properties>
 
     <!-- Each service becomes a module here when we create it -->
@@ -38,6 +40,12 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Our own version entry: services add springdoc without a version and get this one -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

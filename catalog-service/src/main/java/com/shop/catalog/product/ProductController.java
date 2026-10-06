@@ -1,7 +1,12 @@
 package com.shop.catalog.product;
 
 import com.shop.catalog.error.BadRequestException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -23,6 +28,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 import java.util.List;
 
+@Tag(name = "Products", description = "Search, read and manage products") // a group in Swagger UI
 @RestController
 @RequestMapping("/products") // every endpoint in this class starts with /products
 public class ProductController {
@@ -37,22 +43,30 @@ public class ProductController {
     }
 
     // Example: GET /products?categoryId=2&q=key&page=0&size=20&sort=price,desc
+    @Operation(summary = "Search products",
+            description = "A page of products, filtered by category and/or name. Sortable by name, price and createdAt.")
     @GetMapping
     public PagedModel<ProductResponse> search(
+            @Parameter(description = "Only products of this category")
             @RequestParam(required = false) Long categoryId,
+            @Parameter(description = "Text to find anywhere in the product name, ignoring upper and lower case")
             @RequestParam(required = false) String q,
-            @PageableDefault(size = 20, sort = "name") Pageable pageable) {
+            // @ParameterObject: document page, size and sort as three separate parameters
+            @ParameterObject @PageableDefault(size = 20, sort = "name") Pageable pageable) {
         checkSortFields(pageable.getSort());
         // PagedModel: Spring Data's stable JSON shape for a page: {"content": [...], "page": {...}}
         return new PagedModel<>(productService.search(categoryId, q, pageable));
     }
 
+    @Operation(summary = "Get one product")
     @GetMapping("/{id}")
     public ProductResponse findById(@PathVariable Long id) {
         return productService.findById(id);
     }
 
     // @Valid: check the annotations in ProductRequest before this method runs; if any fails -> 400
+    @Operation(summary = "Create a product")
+    @ApiResponse(responseCode = "201", description = "Created. The Location header points to the new product")
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = productService.create(request);
@@ -63,12 +77,13 @@ public class ProductController {
         return ResponseEntity.created(location).body(created);
     }
 
-    // PUT replaces the whole product, so every field must be sent
+    @Operation(summary = "Replace a product", description = "PUT replaces the whole product, so every field must be sent")
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         return productService.update(id, request);
     }
 
+    @Operation(summary = "Delete a product")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
