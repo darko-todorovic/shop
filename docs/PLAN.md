@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.10
+**Current step:** 1.11
 
 ---
 
@@ -400,7 +400,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `@SpringBootTest` with a Postgres container (`@ServiceConnection`), repository and API tests.
   Learn: why a real database beats H2 in tests, the container lifecycle.
 
-- [ ] **1.10 Web-layer tests**
+- [x] **1.10 Web-layer tests**
   Build: `@WebMvcTest` + `MockMvcTester` with a mocked service.
   Learn: test slices, what to test where (the test pyramid).
 
