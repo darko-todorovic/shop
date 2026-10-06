@@ -47,19 +47,14 @@ public class CategoryService {
         return CategoryResponse.from(category);
     }
 
+    // The foreign key decides, not a "has products?" check before the DELETE: such a check could race with
+    // a product being added at the same moment, and it would make the category package depend on product
     @Transactional
     public void delete(Long id) {
         Category category = findCategory(id);
         try {
             categoryRepository.delete(category);
             // Send the DELETE now instead of at commit, so a foreign key error is thrown here, inside the try
-            /*
-              FIXME Maybe we should avoid this anti-pattern and to this (but this is a good example of flush() usage):
-              if (productRepository.existsByCategoryId(id)) {
-                    throw new ConflictException("Category " + id + " still has products");
-                }
-              categoryRepository.delete(category);
-             */
             categoryRepository.flush();
         } catch (DataIntegrityViolationException e) {
             throw new ConflictException("Category " + id + " still has products");
