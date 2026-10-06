@@ -17,6 +17,15 @@ docker compose -f docker/compose.yml down      # stop, data is kept
 docker compose -f docker/compose.yml down -v   # stop and delete all data
 ```
 
+## Running a service locally
+
+Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
+It adds demo data and SQL logging. From a terminal:
+
+```shell
+java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+```
+
 ## Build
 
 ```shell

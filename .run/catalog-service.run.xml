@@ -1,5 +1,6 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="catalog-service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="ACTIVE_PROFILES" value="dev" />
     <module name="catalog-service" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.shop.catalog.CatalogApplication" />
     <method v="2">

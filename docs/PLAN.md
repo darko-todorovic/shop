@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.8
+**Current step:** 1.9
 
 ---
 
@@ -392,7 +392,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `@RestControllerAdvice`, a `NotFoundException`, `ProblemDetail` responses.
   Learn: RFC 9457 problem details, consistent error responses.
 
-- [ ] **1.8 Demo data for development**
+- [x] **1.8 Demo data for development**
   Build: a dev-only Flyway location (`db/dev`) with sample categories and products, turned on by the `dev` profile.
   Learn: Spring profiles, Flyway locations, keeping demo data out of production.
 
