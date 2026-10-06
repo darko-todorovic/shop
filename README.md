@@ -32,3 +32,6 @@ java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.pro
 ./mvnw verify        # Git Bash, Linux, macOS
 mvnw.cmd verify      # Windows Command Prompt / PowerShell
 ```
+
+The tests start their own PostgreSQL in Docker (Testcontainers), so Docker must be running.
+They never touch the database from `docker/compose.yml`.

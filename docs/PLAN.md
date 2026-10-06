@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 1.9
+**Current step:** 1.10
 
 ---
 
@@ -396,7 +396,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a dev-only Flyway location (`db/dev`) with sample categories and products, turned on by the `dev` profile.
   Learn: Spring profiles, Flyway locations, keeping demo data out of production.
 
-- [ ] **1.9 Integration tests with Testcontainers**
+- [x] **1.9 Integration tests with Testcontainers**
   Build: `@SpringBootTest` with a Postgres container (`@ServiceConnection`), repository and API tests.
   Learn: why a real database beats H2 in tests, the container lifecycle.
 

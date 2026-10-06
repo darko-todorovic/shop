@@ -41,4 +41,24 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <!-- Plugins in the parent are inherited by every service -->
+    <build>
+        <plugins>
+            <!-- Start the test JVM with Mockito as a Java agent. Otherwise Mockito attaches itself while the JVM
+                 is running, which Java warns about now and will block in a future version.
+                 The path uses only properties that IntelliJ can also read (mockito.version comes from Spring Boot),
+                 so tests started from IntelliJ get the agent too.
+                 The quotes are needed because the path can contain spaces (C:\Users\Darko Avantech\...).
+                 -Xshare:off switches off Class Data Sharing (a JVM startup optimization) for the test JVM only:
+                 the agent changes the boot class path, and the JVM would print a warning about that -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Xshare:off -javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
