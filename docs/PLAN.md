@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 2.1
+**Current step:** 2.2
 
 ---
 
@@ -410,7 +410,7 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 2: Security with Keycloak
 
-- [ ] **2.1 Keycloak in Docker**
+- [x] **2.1 Keycloak in Docker**
   Build: Keycloak in compose (:8180). In the admin console, create realm `shop`, roles `customer` and `admin`, users `alice` and `bob`, and client `shop-web`.
   Learn: realms, clients, roles, users, OIDC discovery (`.well-known/openid-configuration`).
 
