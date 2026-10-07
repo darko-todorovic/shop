@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 2.2
+**Current step:** 2.3
 
 ---
 
@@ -414,7 +414,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: Keycloak in compose (:8180). In the admin console, create realm `shop`, roles `customer` and `admin`, users `alice` and `bob`, and client `shop-web`.
   Learn: realms, clients, roles, users, OIDC discovery (`.well-known/openid-configuration`).
 
-- [ ] **2.2 Getting and reading tokens**
+- [x] **2.2 Getting and reading tokens**
   Build: OAuth2 settings for the IntelliJ HTTP Client (authorization code + PKCE) in `http-client.env.json`.
   Learn: the authorization code flow, access / refresh / ID tokens, JWT claims (`sub`, `iss`, `exp`, `realm_access`).
 
