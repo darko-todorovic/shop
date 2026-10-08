@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.math.BigDecimal;
 
+import static com.shop.catalog.TestTokens.withRole;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // Sends HTTP requests through the whole application: controller -> service -> repository -> real PostgreSQL
@@ -41,6 +42,7 @@ class CatalogApiIntegrationTest {
     @Test
     void createdProductCanBeReadAtItsLocation() {
         MvcTestResult created = mvc.post().uri("/products")
+                .with(withRole("admin"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": "Clean Code", "price": 39.90, "stock": 10, "categoryId": %d}
@@ -60,6 +62,7 @@ class CatalogApiIntegrationTest {
     @Test
     void invalidProductIsRejectedWithTheListOfInvalidFields() {
         assertThat(mvc.post().uri("/products")
+                .with(withRole("admin"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": "", "price": -5, "categoryId": %d}
@@ -101,7 +104,8 @@ class CatalogApiIntegrationTest {
     void categoryWithProductsCannotBeDeleted() {
         productRepository.save(new Product("Clean Code", null, new BigDecimal("39.90"), 10, books));
 
-        assertThat(mvc.delete().uri("/categories/{id}", books.getId()))
+        assertThat(mvc.delete().uri("/categories/{id}", books.getId())
+                .with(withRole("admin")))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .extractingPath("$.detail").isEqualTo("Category " + books.getId() + " still has products");
@@ -120,6 +124,7 @@ class CatalogApiIntegrationTest {
     @Test
     void duplicateCategoryNameIsAConflict() {
         assertThat(mvc.post().uri("/categories")
+                .with(withRole("admin"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": "Books"}

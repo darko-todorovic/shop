@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 2.3
+**Current step:** 2.4
 
 ---
 
@@ -418,7 +418,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: OAuth2 settings for the IntelliJ HTTP Client (authorization code + PKCE) in `http-client.env.json`.
   Learn: the authorization code flow, access / refresh / ID tokens, JWT claims (`sub`, `iss`, `exp`, `realm_access`).
 
-- [ ] **2.3 catalog-service as a resource server**
+- [x] **2.3 catalog-service as a resource server**
   Build: `SecurityFilterChain` where `GET` is public and writes need `admin`; convert Keycloak roles to Spring authorities.
   Learn: how a JWT is validated (signature through JWKS, issuer, expiry), stateless security, 401 vs 403.
 

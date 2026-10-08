@@ -1,4 +1,6 @@
 # catalog-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# Reading is public. Creating, changing and deleting need the admin role: when IntelliJ asks you to log in, use bob/bob.
+# Logged in as alice instead? Those requests return 403.
 
 ### Products: first page, 20 per page, sorted by name (the defaults)
 GET {{catalog}}/products
@@ -32,6 +34,7 @@ GET {{catalog}}/products/abc
 
 ### Create a product -> 201 + Location header. The script below remembers the new id as {{productId}}
 POST {{catalog}}/products
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {
@@ -46,6 +49,7 @@ Content-Type: application/json
 
 ### Replace the product created above (PUT sends every field)
 PUT {{catalog}}/products/{{productId}}
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {
@@ -58,15 +62,25 @@ Content-Type: application/json
 
 ### Delete the product created above -> 204
 DELETE {{catalog}}/products/{{productId}}
+Authorization: Bearer {{$auth.token("shop-web")}}
 
 ### Invalid product -> 400 with the list of invalid fields
 POST {{catalog}}/products
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {
   "name": "",
   "price": -5,
   "categoryId": 3
+}
+
+### Without a token -> 401
+POST {{catalog}}/categories
+Content-Type: application/json
+
+{
+  "name": "Toys"
 }
 
 ### All categories, sorted by name
@@ -77,6 +91,7 @@ GET {{catalog}}/categories/1
 
 ### Create a category -> 201 + Location header
 POST {{catalog}}/categories
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {
@@ -87,6 +102,7 @@ Content-Type: application/json
 
 ### Rename the category created above
 PUT {{catalog}}/categories/{{categoryId}}
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {
@@ -95,12 +111,15 @@ Content-Type: application/json
 
 ### Delete the category created above -> 204
 DELETE {{catalog}}/categories/{{categoryId}}
+Authorization: Bearer {{$auth.token("shop-web")}}
 
 ### Delete a category that still has products -> 409
 DELETE {{catalog}}/categories/1
+Authorization: Bearer {{$auth.token("shop-web")}}
 
 ### Create a category that already exists -> 409
 POST {{catalog}}/categories
+Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 
 {

@@ -22,6 +22,12 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
+        <!-- Spring Security + checking JWT access tokens from Keycloak ("OAuth2 resource server") -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+
         <!-- OpenAPI description generated from our code (/v3/api-docs) + Swagger UI (/swagger-ui.html).
              No version here: it comes from dependencyManagement in the root pom.xml -->
         <dependency>
@@ -63,6 +69,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- spring-security-test: fake JWTs in tests, without a running Keycloak -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Spring Boot support for Testcontainers: @ServiceConnection -->
