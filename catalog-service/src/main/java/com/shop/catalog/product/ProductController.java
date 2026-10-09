@@ -1,9 +1,11 @@
 package com.shop.catalog.product;
 
+import com.shop.catalog.config.OpenApiConfig;
 import com.shop.catalog.error.BadRequestException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
@@ -67,6 +69,7 @@ public class ProductController {
     // @Valid: check the annotations in ProductRequest before this method runs; if any fails -> 400
     @Operation(summary = "Create a product")
     @ApiResponse(responseCode = "201", description = "Created. The Location header points to the new product")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = productService.create(request);
@@ -78,12 +81,14 @@ public class ProductController {
     }
 
     @Operation(summary = "Replace a product", description = "PUT replaces the whole product, so every field must be sent")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         return productService.update(id, request);
     }
 
     @Operation(summary = "Delete a product")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

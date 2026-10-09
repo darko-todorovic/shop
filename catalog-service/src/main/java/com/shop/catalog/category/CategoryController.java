@@ -1,7 +1,9 @@
 package com.shop.catalog.category;
 
+import com.shop.catalog.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -46,6 +48,7 @@ public class CategoryController {
     // 201 Created, with a Location header pointing to the new category: /categories/{id}
     @Operation(summary = "Create a category", description = "The name must be unique")
     @ApiResponse(responseCode = "201", description = "Created. The Location header points to the new category")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request) {
         CategoryResponse created = categoryService.create(request);
@@ -57,6 +60,7 @@ public class CategoryController {
     }
 
     @Operation(summary = "Rename a category")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
         return categoryService.update(id, request);
@@ -64,6 +68,7 @@ public class CategoryController {
 
     // 204 No Content: it worked, and there is nothing to send back
     @Operation(summary = "Delete a category", description = "Only possible when the category has no products (otherwise 409)")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK) // needs a token: Swagger UI shows a lock
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

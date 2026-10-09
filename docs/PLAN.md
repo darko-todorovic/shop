@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 2.1
+**Current step:** 3.1
 
 ---
 
@@ -410,19 +410,19 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 2: Security with Keycloak
 
-- [ ] **2.1 Keycloak in Docker**
+- [x] **2.1 Keycloak in Docker**
   Build: Keycloak in compose (:8180). In the admin console, create realm `shop`, roles `customer` and `admin`, users `alice` and `bob`, and client `shop-web`.
   Learn: realms, clients, roles, users, OIDC discovery (`.well-known/openid-configuration`).
 
-- [ ] **2.2 Getting and reading tokens**
+- [x] **2.2 Getting and reading tokens**
   Build: OAuth2 settings for the IntelliJ HTTP Client (authorization code + PKCE) in `http-client.env.json`.
   Learn: the authorization code flow, access / refresh / ID tokens, JWT claims (`sub`, `iss`, `exp`, `realm_access`).
 
-- [ ] **2.3 catalog-service as a resource server**
+- [x] **2.3 catalog-service as a resource server**
   Build: `SecurityFilterChain` where `GET` is public and writes need `admin`; convert Keycloak roles to Spring authorities.
   Learn: how a JWT is validated (signature through JWKS, issuer, expiry), stateless security, 401 vs 403.
 
-- [ ] **2.4 Realm export, security tests, Swagger login**
+- [x] **2.4 Realm export, security tests, Swagger login**
   Build: `docker/keycloak/shop-realm.json` imported on startup; tests with mock JWTs; OAuth2 login in Swagger UI.
   Learn: reproducible infrastructure, testing security without a running Keycloak.
 

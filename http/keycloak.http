@@ -1,0 +1,17 @@
+# Keycloak requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+
+### The realm's OIDC discovery document: where the login page, the token endpoint and the keys are (public)
+GET {{keycloak}}/.well-known/openid-configuration
+
+### The public keys Keycloak signs tokens with. catalog-service will use them in step 2.3 (public)
+GET {{keycloak}}/protocol/openid-connect/certs
+
+### Who am I? Keycloak reads the access token and returns the user's details.
+# {{$auth.token("shop-web")}} makes IntelliJ log in with the settings from http-client.env.json:
+# the first time, a login window opens. Log in as alice/alice or bob/bob.
+# The sent request, with the full token in the Authorization header, is shown in the Services tool window.
+GET {{keycloak}}/protocol/openid-connect/userinfo
+Authorization: Bearer {{$auth.token("shop-web")}}
+
+### The same request without a token -> 401
+GET {{keycloak}}/protocol/openid-connect/userinfo

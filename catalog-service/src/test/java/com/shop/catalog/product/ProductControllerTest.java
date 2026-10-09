@@ -5,7 +5,9 @@ import com.shop.catalog.error.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.shop.catalog.config.SecurityConfig;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -18,6 +20,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static com.shop.catalog.TestTokens.withRole;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,6 +32,7 @@ import static org.mockito.Mockito.when;
 // A "slice" test: Spring starts only the web layer for ProductController (the controller, JSON, validation,
 // GlobalExceptionHandler). No services, no repositories, no database, no Docker. That makes it fast.
 @WebMvcTest(ProductController.class)
+@Import(SecurityConfig.class) // a slice does not load @Configuration classes; without this, Spring Boot would lock everything
 class ProductControllerTest {
 
     @Autowired
@@ -91,6 +95,7 @@ class ProductControllerTest {
     @Test
     void invalidProductNeverReachesTheService() {
         assertThat(mvc.post().uri("/products")
+                .with(withRole("admin"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": "", "price": 10.999, "stock": -1, "categoryId": 1}
