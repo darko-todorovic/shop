@@ -24,15 +24,18 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8
     container_name: shop-keycloak
-    command: start-dev                  # development mode: plain HTTP, relaxed settings, its own small database
+    # Development mode (plain HTTP, relaxed settings, its own small database), and on startup import every
+    # realm file found in /opt/keycloak/data/import. A realm that already exists is skipped, not overwritten
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin   # first administrator, for the admin console
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
     ports:
       - "8180:8080"                     # your machine 8180 -> container 8080 (8080 is kept for our gateway)
     volumes:
-      - keycloak-data:/opt/keycloak/data   # keeps realms, users and clients when the container is recreated
+      # The shop realm (roles, users, clients) as a file in git: every new container starts with exactly this.
+      # Changes made in the admin console are lost when the container is recreated, unless you export them
+      - ./keycloak:/opt/keycloak/data/import:ro
 
 volumes:
   postgres-data:
-  keycloak-data:

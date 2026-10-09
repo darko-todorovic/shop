@@ -17,6 +17,22 @@ docker compose -f docker/compose.yml down      # stop, data is kept
 docker compose -f docker/compose.yml down -v   # stop and delete all data
 ```
 
+## Keycloak
+
+Admin console: http://localhost:8180 (admin / admin). Development users of the `shop` realm:
+`alice` / `alice` (role customer) and `bob` / `bob` (role admin).
+
+The realm is defined in `docker/keycloak/shop-realm.json` and imported when a new Keycloak container starts.
+Changes made in the admin console are lost when the container is recreated. To keep them, export the realm
+(the signing keys in the export must be removed before committing):
+
+```shell
+docker compose -f docker/compose.yml stop keycloak
+docker compose -f docker/compose.yml run --rm --no-deps -v "<absolute path>/docker/keycloak:/opt/keycloak/data/export" \
+  keycloak export --file /opt/keycloak/data/export/shop-realm.json --realm shop --users same_file
+docker compose -f docker/compose.yml up -d keycloak
+```
+
 ## Running a service locally
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
