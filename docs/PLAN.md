@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 2.4
+**Current step:** 3.1
 
 ---
 
@@ -422,7 +422,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `SecurityFilterChain` where `GET` is public and writes need `admin`; convert Keycloak roles to Spring authorities.
   Learn: how a JWT is validated (signature through JWKS, issuer, expiry), stateless security, 401 vs 403.
 
-- [ ] **2.4 Realm export, security tests, Swagger login**
+- [x] **2.4 Realm export, security tests, Swagger login**
   Build: `docker/keycloak/shop-realm.json` imported on startup; tests with mock JWTs; OAuth2 login in Swagger UI.
   Learn: reproducible infrastructure, testing security without a running Keycloak.
 

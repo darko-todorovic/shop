@@ -114,11 +114,12 @@ class CatalogApiIntegrationTest {
     }
 
     @Test
-    void apiDocumentationIsAvailable() {
-        assertThat(mvc.get().uri("/v3/api-docs"))
-                .hasStatusOk()
-                .bodyJson()
-                .extractingPath("$.info.title").isEqualTo("Catalog API");
+    void apiDocumentationIsAvailableAndDescribesTheKeycloakLogin() {
+        MvcTestResult docs = mvc.get().uri("/v3/api-docs").exchange();
+
+        assertThat(docs).hasStatusOk();
+        assertThat(docs).bodyJson().extractingPath("$.info.title").isEqualTo("Catalog API");
+        assertThat(docs).bodyJson().extractingPath("$.components.securitySchemes.keycloak.type").isEqualTo("oauth2");
     }
 
     @Test
