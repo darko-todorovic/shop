@@ -3,6 +3,8 @@ package com.shop.catalog;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 // Beans that exist only in tests
@@ -16,5 +18,17 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:18");
+    }
+
+    // A real Redis for the cache. There is no special Redis class: a GenericContainer runs any image.
+    // name = "redis" tells Spring which kind of service it is, so it points spring.data.redis.* at this container.
+    // The container counts as started when Redis logs that it is ready. (The default, waiting until the port
+    // answers, took more than 2 minutes on Docker Desktop for Windows)
+    @Bean
+    @ServiceConnection(name = "redis")
+    GenericContainer<?> redis() {
+        return new GenericContainer<>("redis:8")
+                .withExposedPorts(6379)
+                .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*\\n", 1));
     }
 }
