@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.cache.BatchStrategies;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 
@@ -28,9 +29,14 @@ public class CacheConfig implements CachingConfigurer {
     @Bean
     RedisCacheManagerBuilderCustomizer redisCacheManager(RedisConnectionFactory connectionFactory) {
         return builder -> builder
-                // Wait for Redis to confirm every store and delete. By default they are sent in the background:
-                // the request does not wait, and a delete that fails is lost without a trace
-                .cacheWriter(RedisCacheWriter.create(connectionFactory, writer -> writer.immediateWrites()))
+                .cacheWriter(RedisCacheWriter.create(connectionFactory, writer -> writer
+                        // Wait for Redis to confirm every store and delete. By default they are sent in the
+                        // background: the request does not wait, and a delete that fails is lost without a trace
+                        .immediateWrites()
+                        // Clearing a whole cache (allEntries = true) must first find its keys. By default with
+                        // KEYS, which walks through every key in Redis at once and blocks all other clients
+                        // meanwhile. SCAN walks in batches of 1000 keys, and Redis serves others in between
+                        .batchStrategy(BatchStrategies.scan(1000))))
                 // Inside a transaction, write to and delete from the cache only after the COMMIT. Otherwise a
                 // @CacheEvict could run before the change is in the database, and a read in that moment would put
                 // the old data back
