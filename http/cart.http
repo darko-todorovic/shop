@@ -4,8 +4,35 @@
 # reuse bob's session from the catalog requests. Log in as alice/alice. IntelliJ keeps this token separately
 # from the "shop-web" one.
 
-### My cart (empty until step 4.2). customerId is alice's id in Keycloak: the "sub" claim of her token
+### My cart. customerId is alice's id in Keycloak: the "sub" claim of her token.
+# In redis-cli: HGETALL cart:<customerId>  and  TTL cart:<customerId>
 GET {{cart}}/cart
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Put product 1 into the cart, 2 pieces. Sending it again does not change anything: PUT sets the quantity
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 2
+}
+
+### Put product 40 into the cart, 1 piece
+PUT {{cart}}/cart/items/40
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
+### Remove product 40 -> 204 (also when it was not in the cart)
+DELETE {{cart}}/cart/items/40
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Empty the whole cart -> 204
+DELETE {{cart}}/cart
 Authorization: Bearer {{$auth.token("customer")}}
 
 ### As bob (admin, the "shop-web" login from the catalog requests) -> 403: an admin is not a customer

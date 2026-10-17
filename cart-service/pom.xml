@@ -28,6 +28,12 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- Spring Data Redis + the Lettuce client: the carts are stored in Redis -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- ===== Only for tests (scope test: not inside the jar) ===== -->
         <!-- JUnit, AssertJ, Mockito + MockMvc for calling our controllers in tests -->
         <dependency>
