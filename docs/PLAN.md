@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.2
+**Current step:** 4.3
 
 ---
 
@@ -444,7 +444,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a new module (port 8082) with a resource server; endpoints need `customer`.
   Learn: what a second service duplicates. Copying code vs a shared library, and why we copy.
 
-- [ ] **4.2 Cart stored in Redis**
+- [x] **4.2 Cart stored in Redis**
   Build: `cart:{userId}` hash with one field per product and a 7-day expiry; `GET /cart`, `PUT /cart/items/{productId}`, `DELETE /cart/items/{productId}`, `DELETE /cart`.
   Learn: Redis data types (hash), `RedisTemplate`, expiry (TTL), user identity from the JWT.
 

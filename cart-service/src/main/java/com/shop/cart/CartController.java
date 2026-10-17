@@ -1,5 +1,6 @@
 package com.shop.cart;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -31,10 +32,11 @@ public class CartController {
     }
 
     // PUT SETS the quantity, it does not add to it: sending the same request twice gives the same cart.
-    // Returns the whole cart, so the client can show it without another request
+    // Quantity 0 removes the product. Returns the whole cart, so the client can show it without another request.
+    // @Valid: check the annotations in CartItemRequest first; if any fails -> 400 with the invalid fields
     @PutMapping("/items/{productId}")
     public CartResponse setQuantity(@AuthenticationPrincipal Jwt token, @PathVariable Long productId,
-                                    @RequestBody CartItemRequest request) {
+                                    @Valid @RequestBody CartItemRequest request) {
         return cartService.setQuantity(token.getSubject(), productId, request.quantity());
     }
 

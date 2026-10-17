@@ -39,7 +39,12 @@ public class CartService {
         return new CartResponse(customerId, items);
     }
 
+    // Quantity 0 removes the product (the validation in CartItemRequest allows 0 to 99)
     public CartResponse setQuantity(String customerId, Long productId, int quantity) {
+        if (quantity == 0) {
+            removeItem(customerId, productId);
+            return getCart(customerId);
+        }
         String key = key(customerId);
         carts.put(key, productId.toString(), Integer.toString(quantity)); // HSET: creates the cart if needed
         // EXPIRE: start the 7 days again. Two separate commands: if the service died right between them, this cart

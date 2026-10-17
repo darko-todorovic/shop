@@ -27,6 +27,24 @@ Content-Type: application/json
   "quantity": 1
 }
 
+### Quantity 0 removes product 1: what a "-1" button sends when the last piece goes
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 0
+}
+
+### Invalid quantity (allowed: 0 to 99) -> 400 with the list of invalid fields
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 100
+}
+
 ### Remove product 40 -> 204 (also when it was not in the cart)
 DELETE {{cart}}/cart/items/40
 Authorization: Bearer {{$auth.token("customer")}}
