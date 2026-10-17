@@ -64,6 +64,17 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Spring's cache abstraction: @Cacheable, @CacheEvict, ... (independent of where the cache lives) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <!-- Spring Data Redis + the Lettuce client: with it, Spring Boot keeps the cache in Redis -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- ===== Only for tests (scope test: not inside the jar) ===== -->
         <!-- JUnit, AssertJ, Mockito + MockMvc for calling our controllers in tests -->
         <dependency>

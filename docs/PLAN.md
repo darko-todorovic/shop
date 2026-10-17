@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 3.1
+**Current step:** 4.1
 
 ---
 
@@ -245,6 +245,7 @@ All services check JWTs themselves (with the issuer `http://localhost:8180/realm
 | Redis data | Owner | Purpose |
 |---|---|---|
 | `products::*` cache entries | catalog-service | Cached product reads, with an expiry time |
+| `categories::all` cache entry | catalog-service | The cached list of categories, with an expiry time |
 | `cart:{userId}` hashes | cart-service | The cart itself (main storage), expires after 7 days |
 
 - **No service reads another service's database.**
@@ -428,11 +429,11 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 3: Redis as a cache
 
-- [ ] **3.1 Redis in Docker + caching products**
+- [x] **3.1 Redis in Docker + caching products**
   Build: Redis in compose; `@Cacheable` for product reads, `@CacheEvict` on writes, expiry time, JSON values.
   Learn: the cache-aside pattern, cache invalidation, inspecting keys with `redis-cli`.
 
-- [ ] **3.2 Cache test**
+- [x] **3.2 Cache test**
   Build: a Testcontainers Redis test proving the second read doesn't hit the database.
   Learn: testing caching behaviour.
 

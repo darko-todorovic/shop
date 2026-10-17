@@ -12,7 +12,7 @@ The project is built step by step. The architecture, the decisions and every dev
 ## Infrastructure
 
 ```shell
-docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433)
+docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433, Redis on 6379, Keycloak on 8180)
 docker compose -f docker/compose.yml down      # stop, data is kept
 docker compose -f docker/compose.yml down -v   # stop and delete all data
 ```
@@ -31,6 +31,15 @@ docker compose -f docker/compose.yml stop keycloak
 docker compose -f docker/compose.yml run --rm --no-deps -v "<absolute path>/docker/keycloak:/opt/keycloak/data/export" \
   keycloak export --file /opt/keycloak/data/export/shop-realm.json --realm shop --users same_file
 docker compose -f docker/compose.yml up -d keycloak
+```
+
+## Redis
+
+Open the Redis command line inside the container, then for example `KEYS *` (every key; fine locally, never on
+a production Redis), `GET <key>`, `TTL <key>` (seconds until the key expires) or `FLUSHALL` (delete everything):
+
+```shell
+docker exec -it shop-redis redis-cli
 ```
 
 ## Running a service locally

@@ -10,12 +10,12 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 // Our own annotation that bundles everything an integration test needs.
-// Every test class with exactly this setup shares ONE Spring context, and therefore one Postgres container:
+// Every test class with exactly this setup shares ONE Spring context, and therefore the same containers:
 // Spring caches the context and reuses it for the next test class instead of starting everything again.
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest                             // start the whole application, as in production
 @AutoConfigureMockMvc                       // plus MockMvc, to send HTTP requests to it without a real network
-@Import(TestcontainersConfiguration.class)  // plus the Postgres container
+@Import(TestcontainersConfiguration.class)  // plus the Postgres and Redis containers
 public @interface IntegrationTest {
 }

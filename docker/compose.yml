@@ -37,5 +37,23 @@ services:
       # Changes made in the admin console are lost when the container is recreated, unless you export them
       - ./keycloak:/opt/keycloak/data/import:ro
 
+  redis:
+    image: redis:8
+    container_name: shop-redis
+    # No password: fine on a development machine only. A real Redis has a password (ACL users) and is not
+    # reachable from outside its private network
+    ports:
+      - "6379:6379"
+    volumes:
+      # Redis keeps everything in memory and from time to time saves a snapshot to /data (dump.rdb), so the data
+      # survives a restart. A cache would not need that, but the carts in phase 4 will
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]   # healthy when Redis answers PONG
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   postgres-data:
+  redis-data:
