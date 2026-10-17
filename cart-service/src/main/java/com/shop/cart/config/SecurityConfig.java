@@ -1,0 +1,39 @@
+package com.shop.cart.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.web.SecurityFilterChain;
+
+// The same setup as in catalog-service; only the rules are different. A cart always belongs to a logged-in
+// customer, so nothing here is public (except Spring Boot's error page)
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) {
+        http
+                .authorizeHttpRequests(auth -> auth
+                        // Spring Boot's error page, used when an error happens outside our controllers
+                        .requestMatchers("/error").permitAll()
+                        // Everything else needs the customer role. An admin is not a customer: 403
+                        .anyRequest().hasRole("customer"))
+                // Accept "Authorization: Bearer <JWT>" and check the token (signature, issuer, expiry)
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                // No HTTP session: every request must bring its own token
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // CSRF protection is not needed: clients send the token in a header, not in a cookie
+                .csrf(csrf -> csrf.disable());
+        return http.build();
+    }
+
+    // Builds the logged-in user from a valid token, with our Keycloak role converter for the authorities
+    private JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new KeycloakRealmRoleConverter());
+        return converter;
+    }
+}

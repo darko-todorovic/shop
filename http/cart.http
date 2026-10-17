@@ -1,0 +1,16 @@
+# cart-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# A cart needs the customer role. {{$auth.token("customer")}} uses the "customer" login from http-client.env.json:
+# it always shows Keycloak's login page (prompt=login) with "alice" already filled in (login_hint), so it does not
+# reuse bob's session from the catalog requests. Log in as alice/alice. IntelliJ keeps this token separately
+# from the "shop-web" one.
+
+### My cart (empty until step 4.2). customerId is alice's id in Keycloak: the "sub" claim of her token
+GET {{cart}}/cart
+Authorization: Bearer {{$auth.token("customer")}}
+
+### As bob (admin, the "shop-web" login from the catalog requests) -> 403: an admin is not a customer
+GET {{cart}}/cart
+Authorization: Bearer {{$auth.token("shop-web")}}
+
+### Without a token -> 401
+GET {{cart}}/cart

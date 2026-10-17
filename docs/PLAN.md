@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.1
+**Current step:** 4.2
 
 ---
 
@@ -344,6 +344,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | No Lombok, no MapStruct | Nothing generated or hidden. Every line can be read and studied |
 | `.properties` files for Spring settings, not YAML | Your preference. Applies to every service and to `config-repo/` (Docker Compose stays YAML, as it has no alternative) |
 | Package by feature | Code that changes together stays together |
+| Services share no code | Small pieces such as the Keycloak role converter and event records are copied into each service. A shared library would tie every service to one release: a change in it means rebuilding and redeploying all of them together |
 | Single currency (EUR), `BigDecimal` | Keeps the money logic simple. Stripe gets cents |
 | Angular frontend last | The API is complete and stable before the UI is built on top of it |
 
@@ -439,7 +440,7 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 4: cart-service, Redis as storage and the first sync call
 
-- [ ] **4.1 cart-service skeleton with security**
+- [x] **4.1 cart-service skeleton with security**
   Build: a new module (port 8082) with a resource server; endpoints need `customer`.
   Learn: what a second service duplicates. Copying code vs a shared library, and why we copy.
 

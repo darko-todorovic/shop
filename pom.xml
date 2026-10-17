@@ -29,6 +29,7 @@
     <!-- Each service becomes a module here when we create it -->
     <modules>
         <module>catalog-service</module>
+        <module>cart-service</module>
     </modules>
 
     <dependencyManagement>
