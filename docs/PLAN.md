@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 3.2
+**Current step:** 4.1
 
 ---
 
@@ -433,7 +433,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: Redis in compose; `@Cacheable` for product reads, `@CacheEvict` on writes, expiry time, JSON values.
   Learn: the cache-aside pattern, cache invalidation, inspecting keys with `redis-cli`.
 
-- [ ] **3.2 Cache test**
+- [x] **3.2 Cache test**
   Build: a Testcontainers Redis test proving the second read doesn't hit the database.
   Learn: testing caching behaviour.
 
