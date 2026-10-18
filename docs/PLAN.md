@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.5
+**Current step:** 5.1
 
 ---
 
@@ -456,7 +456,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: unknown product → a clear 4xx answer; connect and read timeouts; catalog down → 503.
   Learn: never call without a timeout, turning remote errors into your own API errors.
 
-- [ ] **4.5 Tests**
+- [x] **4.5 Tests**
   Build: WireMock pretends to be catalog; Testcontainers provides Redis.
   Learn: testing a service in isolation from the services it calls.
 
