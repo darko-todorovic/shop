@@ -1,5 +1,7 @@
 package com.shop.cart;
 
-// One line of the cart: which product, and how many of it
-public record CartItemResponse(Long productId, int quantity) {
+import java.math.BigDecimal;
+
+// One line of the cart: which product, its current name and price (from catalog), how many, and what they cost
+public record CartItemResponse(Long productId, String name, BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
 }

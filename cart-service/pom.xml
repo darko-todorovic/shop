@@ -34,6 +34,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- RestClient + HTTP service clients (@HttpExchange interfaces): cart calls catalog-service over HTTP -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
         <!-- Spring Data Redis + the Lettuce client: the carts are stored in Redis -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

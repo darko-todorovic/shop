@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static com.shop.cart.TestTokens.user;
@@ -68,7 +69,8 @@ class CartControllerTest {
     // 0 is valid: it reaches the service, which removes the product
     @Test
     void quantityZeroIsPassedToTheService() {
-        when(cartService.setQuantity("alice-id", 1L, 0)).thenReturn(new CartResponse("alice-id", List.of()));
+        when(cartService.setQuantity("alice-id", 1L, 0))
+                .thenReturn(new CartResponse("alice-id", List.of(), BigDecimal.ZERO));
 
         assertThat(putQuantity("""
                 {"quantity": 0}

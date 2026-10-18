@@ -3,6 +3,7 @@
 # it always shows Keycloak's login page (prompt=login) with "alice" already filled in (login_hint), so it does not
 # reuse bob's session from the catalog requests. Log in as alice/alice. IntelliJ keeps this token separately
 # from the "shop-web" one.
+# catalog-service must be running too: cart asks it for every product's name and current price.
 
 ### My cart. customerId is alice's id in Keycloak: the "sub" claim of her token.
 # In redis-cli: HGETALL cart:<customerId>  and  TTL cart:<customerId>

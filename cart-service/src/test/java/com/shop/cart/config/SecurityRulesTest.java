@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static com.shop.cart.TestTokens.user;
@@ -50,7 +51,7 @@ class SecurityRulesTest {
     // The controller asks for the cart of the user in the token: "alice-id" here, never an id from the URL
     @Test
     void aCustomerGetsTheirOwnCart() {
-        when(cartService.getCart("alice-id")).thenReturn(new CartResponse("alice-id", List.of()));
+        when(cartService.getCart("alice-id")).thenReturn(new CartResponse("alice-id", List.of(), BigDecimal.ZERO));
 
         assertThat(mvc.get().uri("/cart").with(user("alice-id", "customer")))
                 .hasStatusOk()

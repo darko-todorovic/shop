@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.3
+**Current step:** 4.4
 
 ---
 
@@ -448,7 +448,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `cart:{userId}` hash with one field per product and a 7-day expiry; `GET /cart`, `PUT /cart/items/{productId}`, `DELETE /cart/items/{productId}`, `DELETE /cart`.
   Learn: Redis data types (hash), `RedisTemplate`, expiry (TTL), user identity from the JWT.
 
-- [ ] **4.3 First sync call: cart → catalog**
+- [x] **4.3 First sync call: cart → catalog**
   Build: a `CatalogClient` `@HttpExchange` interface and a `RestClient` configuration; the URL is hard-coded to `localhost:8081` for now.
   Learn: declarative HTTP clients, mapping JSON responses.
 
