@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.4
+**Current step:** 4.5
 
 ---
 
@@ -452,7 +452,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a `CatalogClient` `@HttpExchange` interface and a `RestClient` configuration; the URL is hard-coded to `localhost:8081` for now.
   Learn: declarative HTTP clients, mapping JSON responses.
 
-- [ ] **4.4 When the call fails**
+- [x] **4.4 When the call fails**
   Build: unknown product → a clear 4xx answer; connect and read timeouts; catalog down → 503.
   Learn: never call without a timeout, turning remote errors into your own API errors.
 
