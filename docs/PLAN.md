@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 4.1
+**Current step:** 5.1
 
 ---
 
@@ -344,6 +344,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | No Lombok, no MapStruct | Nothing generated or hidden. Every line can be read and studied |
 | `.properties` files for Spring settings, not YAML | Your preference. Applies to every service and to `config-repo/` (Docker Compose stays YAML, as it has no alternative) |
 | Package by feature | Code that changes together stays together |
+| Services share no code | Small pieces such as the Keycloak role converter and event records are copied into each service. A shared library would tie every service to one release: a change in it means rebuilding and redeploying all of them together |
 | Single currency (EUR), `BigDecimal` | Keeps the money logic simple. Stripe gets cents |
 | Angular frontend last | The API is complete and stable before the UI is built on top of it |
 
@@ -439,23 +440,23 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 4: cart-service, Redis as storage and the first sync call
 
-- [ ] **4.1 cart-service skeleton with security**
+- [x] **4.1 cart-service skeleton with security**
   Build: a new module (port 8082) with a resource server; endpoints need `customer`.
   Learn: what a second service duplicates. Copying code vs a shared library, and why we copy.
 
-- [ ] **4.2 Cart stored in Redis**
+- [x] **4.2 Cart stored in Redis**
   Build: `cart:{userId}` hash with one field per product and a 7-day expiry; `GET /cart`, `PUT /cart/items/{productId}`, `DELETE /cart/items/{productId}`, `DELETE /cart`.
   Learn: Redis data types (hash), `RedisTemplate`, expiry (TTL), user identity from the JWT.
 
-- [ ] **4.3 First sync call: cart → catalog**
+- [x] **4.3 First sync call: cart → catalog**
   Build: a `CatalogClient` `@HttpExchange` interface and a `RestClient` configuration; the URL is hard-coded to `localhost:8081` for now.
   Learn: declarative HTTP clients, mapping JSON responses.
 
-- [ ] **4.4 When the call fails**
+- [x] **4.4 When the call fails**
   Build: unknown product → a clear 4xx answer; connect and read timeouts; catalog down → 503.
   Learn: never call without a timeout, turning remote errors into your own API errors.
 
-- [ ] **4.5 Tests**
+- [x] **4.5 Tests**
   Build: WireMock pretends to be catalog; Testcontainers provides Redis.
   Learn: testing a service in isolation from the services it calls.
 

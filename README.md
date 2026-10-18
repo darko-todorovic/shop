@@ -48,8 +48,12 @@ Run each service with the `dev` profile (the IntelliJ run configurations in `.ru
 It adds demo data and SQL logging. From a terminal:
 
 ```shell
-java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
+java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 ```
+
+Requests for every service are in `http/` (IntelliJ HTTP Client). Cart requests log in as `alice` (customer),
+catalog changes as `bob` (admin).
 
 ## Build
 

@@ -21,9 +21,10 @@ public class TestcontainersConfiguration {
     }
 
     // A real Redis for the cache. There is no special Redis class: a GenericContainer runs any image.
-    // name = "redis" tells Spring which kind of service it is, so it points spring.data.redis.* at this container.
-    // The container counts as started when Redis logs that it is ready. (The default, waiting until the port
-    // answers, took more than 2 minutes on Docker Desktop for Windows)
+    // name = "redis" tells Spring which kind of service it is. Spring then connects to this container INSTEAD of
+    // the address in spring.data.redis.* (application.properties is not changed; its other Redis settings,
+    // such as the timeout, still apply). The container counts as started when Redis logs that it is ready.
+    // (The default, waiting until the port answers, took more than 2 minutes on Docker Desktop for Windows)
     @Bean
     @ServiceConnection(name = "redis")
     GenericContainer<?> redis() {

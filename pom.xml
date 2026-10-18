@@ -24,11 +24,14 @@
         <spring-cloud.version>2025.1.3</spring-cloud.version>
         <!-- Not managed by Spring Boot, so we choose it ourselves. 3.1.x is built for Spring Boot 4.1 -->
         <springdoc.version>3.1.1</springdoc.version>
+        <!-- Not managed by Spring Boot either. 3.13 is the current stable line (4.0 is still in beta) -->
+        <wiremock.version>3.13.2</wiremock.version>
     </properties>
 
     <!-- Each service becomes a module here when we create it -->
     <modules>
         <module>catalog-service</module>
+        <module>cart-service</module>
     </modules>
 
     <dependencyManagement>
@@ -46,6 +49,13 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+            <!-- WireMock for tests: a fake HTTP server that plays another service. The "standalone" jar carries its
+                 own copy of Jetty under other package names, so it cannot clash with the Jetty versions Boot manages -->
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock-standalone</artifactId>
+                <version>${wiremock.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
