@@ -46,6 +46,15 @@ Content-Type: application/json
   "quantity": 100
 }
 
+### A product catalog does not know -> 404
+PUT {{cart}}/cart/items/999999
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
 ### Remove product 40 -> 204 (also when it was not in the cart)
 DELETE {{cart}}/cart/items/40
 Authorization: Bearer {{$auth.token("customer")}}

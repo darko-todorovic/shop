@@ -1,5 +1,7 @@
 package com.shop.cart.error;
 
+import com.shop.cart.catalog.CatalogUnavailableException;
+import com.shop.cart.catalog.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
@@ -46,6 +48,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("The request contains invalid fields");
         problem.setProperty("errors", invalidFields);
         return handleExceptionInternal(e, problem, headers, status, request);
+    }
+
+    // The product id is in the URL (PUT /cart/items/999999), so an unknown one is a 404, like in catalog-service
+    @ExceptionHandler(ProductNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ProblemDetail handleProductNotFound(ProductNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    // Without catalog, cart can neither check a product nor show names and prices. Temporary: 503, like for Redis.
+    // The client is not told why: that catalog exists is an internal detail
+    @ExceptionHandler(CatalogUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail handleCatalogUnavailable(CatalogUnavailableException e) {
+        // e.getCause() is what the HTTP client threw; its message names the request ("I/O error on GET request
+        // for http://..."). The innermost cause says what went wrong underneath (refused, timed out, ...)
+        log.warn("catalog-service unavailable: {} (cause: {})",
+                e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The cart is temporarily unavailable, please try again later");
     }
 
     // For catalog, Redis is only a cache it can do without. For cart, Redis IS the storage: without it there is

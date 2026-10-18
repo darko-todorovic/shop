@@ -1,5 +1,7 @@
 package com.shop.cart;
 
+import com.shop.cart.catalog.CatalogUnavailableException;
+import com.shop.cart.catalog.ProductNotFoundException;
 import com.shop.cart.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,6 +27,8 @@ import static org.mockito.Mockito.when;
 @WebMvcTest(CartController.class)
 @Import(SecurityConfig.class)
 class CartControllerTest {
+
+    private static final String UNAVAILABLE = "The cart is temporarily unavailable, please try again later";
 
     @Autowired
     MockMvcTester mvc;
@@ -56,7 +61,8 @@ class CartControllerTest {
         verifyNoInteractions(cartService);
     }
 
-    // Integer, not int, in CartItemRequest: without @NotNull a missing quantity would arrive as 0 and remove the product
+    // Integer, not int, in CartItemRequest: without @NotNull a missing quantity would arrive as 0
+    // and remove the product
     @Test
     void missingQuantityIsRejected() {
         assertThat(putQuantity("{}"))
@@ -81,13 +87,36 @@ class CartControllerTest {
     }
 
     @Test
+    void unknownProductIsA404() {
+        when(cartService.setQuantity("alice-id", 1L, 2)).thenThrow(new ProductNotFoundException(1L));
+
+        assertThat(putQuantity("""
+                {"quantity": 2}
+                """))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Product 1 does not exist");
+    }
+
+    @Test
+    void catalogDownIsA503() {
+        when(cartService.getCart("alice-id"))
+                .thenThrow(new CatalogUnavailableException(new ResourceAccessException("Connection refused")));
+
+        assertThat(mvc.get().uri("/cart").with(user("alice-id", "customer")))
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.detail").isEqualTo(UNAVAILABLE);
+    }
+
+    @Test
     void redisDownIsA503() {
-        when(cartService.getCart("alice-id")).thenThrow(new RedisConnectionFailureException("Unable to connect to Redis"));
+        when(cartService.getCart("alice-id"))
+                .thenThrow(new RedisConnectionFailureException("Unable to connect to Redis"));
 
         assertThat(mvc.get().uri("/cart").with(user("alice-id", "customer")))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .bodyJson().extractingPath("$.detail").isEqualTo("The cart is temporarily unavailable, please try again later");
+                .bodyJson().extractingPath("$.detail").isEqualTo(UNAVAILABLE);
     }
 
     private MockMvcTester.MockMvcRequestBuilder putQuantity(String body) {
