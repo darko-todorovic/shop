@@ -64,6 +64,10 @@ java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.pro
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 ```
 
+Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
+To see load balancing, start a second catalog: the run configuration "catalog-service (2nd instance, 8091)", or
+`--server.port=8091` from a terminal. Cart's calls then alternate between the two.
+
 Requests for every service are in `http/` (IntelliJ HTTP Client). Cart requests log in as `alice` (customer),
 catalog changes as `bob` (admin).
 

@@ -46,8 +46,9 @@ class CartApiIntegrationTest {
             .options(wireMockConfig().dynamicPort())
             .build();
 
-    // cart must call WireMock instead of localhost:8081. The port is only known once WireMock runs, so the address
-    // is set here, before Spring starts, instead of in a properties file
+    // cart must call WireMock instead of catalog. The port is only known once WireMock runs, so the address is set
+    // here, before Spring starts, instead of in a properties file. A plain http:// address, not lb://, so no
+    // load balancing and no Eureka are involved in the test
     @DynamicPropertySource
     static void catalogAddress(DynamicPropertyRegistry registry) {
         registry.add("spring.http.serviceclient.catalog.base-url", catalog::baseUrl);

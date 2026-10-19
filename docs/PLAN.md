@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 5.4
+**Current step:** 5.5
 
 ---
 
@@ -475,7 +475,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `eureka-server` module (:8761) whose settings also come from the Config Server; catalog and cart register.
   Learn: registration, heartbeats, lease expiry, self-preservation mode, the dashboard.
 
-- [ ] **5.4 Calls by service name + load balancing**
+- [x] **5.4 Calls by service name + load balancing**
   Build: load-balanced `RestClient` (`http://catalog-service`); a second catalog instance on 8091.
   Learn: client-side load balancing; watching calls alternate between instances.
 

@@ -60,7 +60,7 @@ public class CartService {
     // from its Redis cache (step 3.1), so they are fast
     private Optional<CartItemResponse> toItem(String key, Long productId, int quantity) {
         try {
-            CatalogProduct product = catalog.getProduct(productId); // GET http://localhost:8081/products/{productId}
+            CatalogProduct product = catalog.getProduct(productId); // GET http://catalog-service/products/{productId}
             BigDecimal lineTotal = product.price().multiply(BigDecimal.valueOf(quantity));
             return Optional.of(new CartItemResponse(productId, product.name(), product.price(), quantity, lineTotal));
         } catch (ProductNotFoundException e) {
