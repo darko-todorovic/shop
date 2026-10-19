@@ -49,7 +49,9 @@ Start **config-server first**: the services load their settings from it (address
 Check what a service gets with http://localhost:8888/catalog-service/default.
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
-It adds demo data and SQL logging. From a terminal:
+It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
+also gets demo data and SQL logging. Without a profile a service stops at startup, because it has no addresses.
+From a terminal:
 
 ```shell
 java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                                    # port 8888, first

@@ -2,7 +2,7 @@
   <configuration default="false" name="config-server" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <module name="config-server" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.shop.config.ConfigServerApplication" />
-    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="WORKING_DIRECTORY" value="file://$PROJECT_DIR$" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>
