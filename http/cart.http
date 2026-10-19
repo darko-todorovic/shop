@@ -69,3 +69,12 @@ Authorization: Bearer {{$auth.token("shop-web")}}
 
 ### Without a token -> 401
 GET {{cart}}/cart
+
+### Is cart running? Public, no token -> {"status":"UP"}
+GET {{cart}}/actuator/health
+
+### Re-read the settings from the Config Server without a restart. Admins only: uses bob's "shop-web" login.
+# Change cart.time-to-live in config-repo/cart-service.properties first; the answer lists the changed keys,
+# e.g. ["cart.time-to-live"], and the next change to a cart uses the new expiry (redis-cli: TTL cart:<id>)
+POST {{cart}}/actuator/refresh
+Authorization: Bearer {{$auth.token("shop-web")}}

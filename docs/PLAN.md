@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 5.1
+**Current step:** 6.1
 
 ---
 
@@ -332,6 +332,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | One database per service (in one container) | Each service owns its data. Other services ask the owner instead of reading its tables |
 | Config Server + Eureka | Ready for running services on different machines later. Introduced **after** cart-service, so you see the problem (copied settings, a hard-coded URL) first |
 | Config Server with a native folder | Simple to start with. It can move to a Git repository later (Phase 13) |
+| `config-repo/` in layers | `application.properties` (all services), `{service}.properties`, and per environment `application-dev` / `{service}-dev`. Addresses and credentials live **only** in the environment files: a service started without a profile fails loudly instead of using a wrong address |
 | Secrets (Stripe keys) in environment variables | Secrets never go into git or `config-repo/` |
 | `RestClient` + `@HttpExchange` | Modern, declarative HTTP clients. OpenFeign is only in maintenance mode |
 | One Kafka topic per event type | Easy to follow in Kafka UI. No need to branch on the event type when reading |
@@ -462,23 +463,23 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 5: Config Server and Eureka
 
-- [ ] **5.1 Config Server**
+- [x] **5.1 Config Server**
   Build: `config-server` module (:8888) with a native `config-repo/` folder; move catalog's settings there; catalog reads them through `spring.config.import`.
   Learn: central configuration, the `/{application}/{profile}` endpoint, which setting wins when two sources disagree.
 
-- [ ] **5.2 All settings in the config repo**
+- [x] **5.2 All settings in the config repo**
   Build: move cart's settings; shared `application.properties` vs per-service files; profile-specific files; tests run without the Config Server.
   Learn: organizing shared and service-specific settings.
 
-- [ ] **5.3 Eureka server**
+- [x] **5.3 Eureka server**
   Build: `eureka-server` module (:8761) whose settings also come from the Config Server; catalog and cart register.
   Learn: registration, heartbeats, lease expiry, self-preservation mode, the dashboard.
 
-- [ ] **5.4 Calls by service name + load balancing**
+- [x] **5.4 Calls by service name + load balancing**
   Build: load-balanced `RestClient` (`http://catalog-service`); a second catalog instance on 8091.
   Learn: client-side load balancing; watching calls alternate between instances.
 
-- [ ] **5.5 Live config refresh**
+- [x] **5.5 Live config refresh**
   Build: Actuator, `@ConfigurationProperties` / `@RefreshScope`, `POST /actuator/refresh`.
   Learn: changing a setting without a restart, and what can and can't be refreshed.
 

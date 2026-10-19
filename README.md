@@ -44,13 +44,29 @@ docker exec -it shop-redis redis-cli
 
 ## Running a service locally
 
+Start in this order:
+
+1. **config-server** (8888): every other application loads its settings from it (addresses, passwords, timeouts
+   in `config-repo/`) and does not start without it. Run it from the project folder, because it reads
+   `./config-repo`. Check what a service gets with http://localhost:8888/catalog-service/dev.
+2. **eureka-server** (8761): the registry where the services sign in. Dashboard: http://localhost:8761
+3. The services.
+
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
-It adds demo data and SQL logging. From a terminal:
+It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
+also gets demo data and SQL logging. Without a profile a service stops at startup, because it has no addresses.
+From a terminal:
 
 ```shell
+java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                                    # port 8888, first
+java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8761, second
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 ```
+
+Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
+To see load balancing, start a second catalog: the run configuration "catalog-service (2nd instance, 8091)", or
+`--server.port=8091` from a terminal. Cart's calls then alternate between the two.
 
 Requests for every service are in `http/` (IntelliJ HTTP Client). Cart requests log in as `alice` (customer),
 catalog changes as `bob` (admin).
@@ -63,4 +79,5 @@ mvnw.cmd verify      # Windows Command Prompt / PowerShell
 ```
 
 The tests start their own PostgreSQL in Docker (Testcontainers), so Docker must be running.
-They never touch the database from `docker/compose.yml`.
+They never touch the database from `docker/compose.yml`. They do not need config-server either: they read
+`config-repo/` directly (see `src/test/resources/config/application.properties` in each service).
