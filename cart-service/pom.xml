@@ -27,6 +27,12 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- Actuator: management endpoints under /actuator, such as /actuator/health and /actuator/refresh -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- Spring MVC for REST endpoints + embedded Tomcat + Jackson for JSON -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

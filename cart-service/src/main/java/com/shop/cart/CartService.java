@@ -5,13 +5,11 @@ import com.shop.cart.catalog.ProductCatalog;
 import com.shop.cart.catalog.ProductNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -31,14 +29,14 @@ public class CartService {
     private final StringRedisTemplate redis;
     // The hash commands (HSET, HGETALL, HDEL, ...), with String fields and values
     private final HashOperations<String, String, String> carts;
-    private final Duration timeToLive;
+    // cart.time-to-live, read on every change, so a new value from POST /actuator/refresh applies right away
+    private final CartProperties properties;
     private final ProductCatalog catalog;
 
-    public CartService(StringRedisTemplate redis, @Value("${cart.time-to-live}") Duration timeToLive,
-                       ProductCatalog catalog) {
+    public CartService(StringRedisTemplate redis, CartProperties properties, ProductCatalog catalog) {
         this.redis = redis;
         this.carts = redis.opsForHash();
-        this.timeToLive = timeToLive;
+        this.properties = properties;
         this.catalog = catalog;
     }
 
@@ -86,7 +84,7 @@ public class CartService {
         // EXPIRE: start the 7 days again. Two separate commands: if the service died right between them, this cart
         // would not expire until its next change. Rare and harmless here; a MULTI/EXEC transaction would make
         // both commands one step
-        redis.expire(key, timeToLive);
+        redis.expire(key, properties.getTimeToLive());
         return getCart(customerId);
     }
 
@@ -94,7 +92,7 @@ public class CartService {
         String key = key(customerId);
         // HDEL. When the last field goes, Redis deletes the whole key by itself: no empty carts are left behind
         carts.delete(key, productId.toString());
-        redis.expire(key, timeToLive); // does nothing if the key is gone
+        redis.expire(key, properties.getTimeToLive()); // does nothing if the key is gone
     }
 
     public void clear(String customerId) {

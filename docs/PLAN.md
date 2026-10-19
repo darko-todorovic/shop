@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 5.5
+**Current step:** 6.1
 
 ---
 
@@ -479,7 +479,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: load-balanced `RestClient` (`http://catalog-service`); a second catalog instance on 8091.
   Learn: client-side load balancing; watching calls alternate between instances.
 
-- [ ] **5.5 Live config refresh**
+- [x] **5.5 Live config refresh**
   Build: Actuator, `@ConfigurationProperties` / `@RefreshScope`, `POST /actuator/refresh`.
   Learn: changing a setting without a restart, and what can and can't be refreshed.
 

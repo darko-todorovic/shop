@@ -18,6 +18,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Spring Boot's error page, used when an error happens outside our controllers
                         .requestMatchers("/error").permitAll()
+                        // "Is cart running?" may be asked by anyone (and later by monitoring tools)
+                        .requestMatchers("/actuator/health").permitAll()
+                        // The other management endpoints, such as POST /actuator/refresh, change how the service
+                        // runs: admins only
+                        .requestMatchers("/actuator/**").hasRole("admin")
                         // Everything else needs the customer role. An admin is not a customer: 403
                         .anyRequest().hasRole("customer"))
                 // Accept "Authorization: Bearer <JWT>" and check the token (signature, issuer, expiry)
