@@ -44,9 +44,13 @@ docker exec -it shop-redis redis-cli
 
 ## Running a service locally
 
-Start **config-server first**: the services load their settings from it (addresses, passwords, timeouts in
-`config-repo/`) and do not start without it. Run it from the project folder, because it reads `./config-repo`.
-Check what a service gets with http://localhost:8888/catalog-service/default.
+Start in this order:
+
+1. **config-server** (8888): every other application loads its settings from it (addresses, passwords, timeouts
+   in `config-repo/`) and does not start without it. Run it from the project folder, because it reads
+   `./config-repo`. Check what a service gets with http://localhost:8888/catalog-service/dev.
+2. **eureka-server** (8761): the registry where the services sign in. Dashboard: http://localhost:8761
+3. The services.
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
 It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
@@ -55,6 +59,7 @@ From a terminal:
 
 ```shell
 java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                                    # port 8888, first
+java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8761, second
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 ```

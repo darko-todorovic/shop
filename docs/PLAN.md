@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 5.3
+**Current step:** 5.4
 
 ---
 
@@ -471,7 +471,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: move cart's settings; shared `application.properties` vs per-service files; profile-specific files; tests run without the Config Server.
   Learn: organizing shared and service-specific settings.
 
-- [ ] **5.3 Eureka server**
+- [x] **5.3 Eureka server**
   Build: `eureka-server` module (:8761) whose settings also come from the Config Server; catalog and cart register.
   Learn: registration, heartbeats, lease expiry, self-preservation mode, the dashboard.
 

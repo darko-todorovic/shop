@@ -18,3 +18,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# JVM crash reports (hs_err_pid<number>.log / .jfr)
+hs_err_pid*
