@@ -44,10 +44,15 @@ docker exec -it shop-redis redis-cli
 
 ## Running a service locally
 
+Start **config-server first**: the services load their settings from it (addresses, passwords, timeouts in
+`config-repo/`) and do not start without it. Run it from the project folder, because it reads `./config-repo`.
+Check what a service gets with http://localhost:8888/catalog-service/default.
+
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
 It adds demo data and SQL logging. From a terminal:
 
 ```shell
+java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                                    # port 8888, first
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 ```
@@ -63,4 +68,5 @@ mvnw.cmd verify      # Windows Command Prompt / PowerShell
 ```
 
 The tests start their own PostgreSQL in Docker (Testcontainers), so Docker must be running.
-They never touch the database from `docker/compose.yml`.
+They never touch the database from `docker/compose.yml`. They do not need config-server either: they read
+`config-repo/` directly (see `src/test/resources/config/application.properties` in each service).

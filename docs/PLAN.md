@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 5.1
+**Current step:** 5.2
 
 ---
 
@@ -462,7 +462,7 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 5: Config Server and Eureka
 
-- [ ] **5.1 Config Server**
+- [x] **5.1 Config Server**
   Build: `config-server` module (:8888) with a native `config-repo/` folder; move catalog's settings there; catalog reads them through `spring.config.import`.
   Learn: central configuration, the `/{application}/{profile}` endpoint, which setting wins when two sources disagree.
 
