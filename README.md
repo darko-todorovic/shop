@@ -62,6 +62,7 @@ java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                 
 java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8761, second
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
+java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
