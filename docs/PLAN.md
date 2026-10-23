@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.1
+**Current step:** 6.2
 
 ---
 
@@ -485,7 +485,7 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 6: order-service and checkout with sync calls
 
-- [ ] **6.1 order-service skeleton and data model**
+- [x] **6.1 order-service skeleton and data model**
   Build: a new module (8083, Config Server and Eureka from the start); Flyway tables `orders` and `order_item`; entities and a status enum.
   Learn: an aggregate (an order and its items), why the price is copied, `BigDecimal` for money.
 
