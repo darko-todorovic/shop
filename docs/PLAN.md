@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.3
+**Current step:** 6.4
 
 ---
 
@@ -493,7 +493,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `GET /orders`, `GET /orders/{id}`, returning only the caller's own orders.
   Learn: authorization based on data (not only roles), 404 vs 403 for another user's order.
 
-- [ ] **6.3 order → cart with token relay**
+- [x] **6.3 order → cart with token relay**
   Build: a `CartClient` that forwards the user's JWT.
   Learn: token relay, and when it is the right choice.
 

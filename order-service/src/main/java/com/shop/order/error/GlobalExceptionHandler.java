@@ -1,8 +1,10 @@
 package com.shop.order.error;
 
 import com.shop.order.OrderNotFoundException;
+import com.shop.order.cart.CartUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,6 +24,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ProblemDetail handleOrderNotFound(OrderNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    // Without the cart there is nothing to order (checkout reads it first). Temporary: 503, "try again later".
+    // The client is not told why: that cart is a separate service is an internal detail
+    @ExceptionHandler(CartUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail handleCartUnavailable(CartUnavailableException e) {
+        // e.getCause() is what the HTTP client threw; its message names the request ("I/O error on GET request
+        // for http://..."). The innermost cause says what went wrong underneath (refused, timed out, ...)
+        log.warn("cart-service unavailable: {} (cause: {})",
+                e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Checkout is temporarily unavailable, please try again later");
     }
 
     // Everything we did not expect (a bug, the database is down...). The client gets a neutral message;

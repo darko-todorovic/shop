@@ -15,19 +15,21 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// CartClient as Spring builds it (the "cart" group's RestClient with the token relay), sending real HTTP requests.
-// WireMock plays cart-service and records every request it gets, headers included
-@SpringBootTest
+// CartClient as Spring builds it (the "cart" group's RestClient with the token relay and the timeouts), sending real
+// HTTP requests. WireMock plays cart-service and records every request it gets, headers included
+@SpringBootTest(properties = "spring.http.serviceclient.cart.read-timeout=500ms") // short: the timeout test is quick
 @Import(TestcontainersConfiguration.class)
 class CartClientIntegrationTest {
 
@@ -44,6 +46,9 @@ class CartClientIntegrationTest {
 
     @Autowired
     CartClient cartClient;
+
+    @Autowired
+    CustomerCart customerCart;
 
     // The security context belongs to the test's thread: leave it empty for the next test
     @AfterEach
@@ -82,6 +87,28 @@ class CartClientIntegrationTest {
                 .hasMessageStartingWith("No customer token to relay");
 
         cart.verify(0, getRequestedFor(urlEqualTo("/cart")));
+    }
+
+    // cart answers 503 itself, for example because its Redis is down
+    @Test
+    void cartFailingIsUnavailable() {
+        cart.stubFor(get("/cart").willReturn(serviceUnavailable()));
+        loggedInAs("alice-id", "alices-token");
+
+        assertThatThrownBy(customerCart::getContents).isInstanceOf(CartUnavailableException.class);
+    }
+
+    // "cart" answers only after 5 seconds; order's read timeout (500 ms in this test) must cut it off
+    @Test
+    void slowCartIsCutOffByTheReadTimeout() {
+        cart.stubFor(get("/cart").willReturn(okJson("{\"items\": []}").withFixedDelay(5000)));
+        loggedInAs("alice-id", "alices-token");
+
+        long start = System.nanoTime();
+        assertThatThrownBy(customerCart::getContents)
+                .isInstanceOf(CartUnavailableException.class)
+                .rootCause().hasMessageContaining("timed out");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
     }
 
     // What Spring Security does when order receives a request with a valid token: it stores the checked token in the
