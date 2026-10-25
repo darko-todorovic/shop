@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.2
+**Current step:** 6.3
 
 ---
 
@@ -489,7 +489,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a new module (8083, Config Server and Eureka from the start); Flyway tables `orders` and `order_item`; entities and a status enum.
   Learn: an aggregate (an order and its items), why the price is copied, `BigDecimal` for money.
 
-- [ ] **6.2 "My orders"**
+- [x] **6.2 "My orders"**
   Build: `GET /orders`, `GET /orders/{id}`, returning only the caller's own orders.
   Learn: authorization based on data (not only roles), 404 vs 403 for another user's order.
 

@@ -54,7 +54,8 @@ Start in this order:
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
 It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
-also gets demo data and SQL logging. Without a profile a service stops at startup, because it has no addresses.
+and order also get demo data (products; orders for alice) and SQL logging. Without a profile a service stops at
+startup, because it has no addresses.
 From a terminal:
 
 ```shell
@@ -69,8 +70,8 @@ Services call each other by name (cart calls `http://catalog-service`); Eureka k
 To see load balancing, start a second catalog: the run configuration "catalog-service (2nd instance, 8091)", or
 `--server.port=8091` from a terminal. Cart's calls then alternate between the two.
 
-Requests for every service are in `http/` (IntelliJ HTTP Client). Cart requests log in as `alice` (customer),
-catalog changes as `bob` (admin).
+Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order requests log in as `alice`
+(customer), catalog changes as `bob` (admin).
 
 ## Build
 

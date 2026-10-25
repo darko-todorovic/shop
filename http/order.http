@@ -1,0 +1,43 @@
+# order-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# Orders need the customer role: the "customer" login (alice/alice), like in cart.http.
+# With the dev profile, order-service starts with four demo orders (db/dev/V1_1__insert_demo_orders.sql):
+# 1, 3 and 4 are alice's, 2 belongs to another customer.
+
+### My orders, newest first: 4, 3, 1 (not 2). Summaries only, without items
+GET {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+
+### The second page with 2 orders per page: only order 1. "page" shows totalElements 3 and totalPages 2
+GET {{order}}/orders?page=1&size=2
+Authorization: Bearer {{$auth.token("customer")}}
+
+### A sort parameter is ignored: still newest first
+GET {{order}}/orders?sort=id,asc
+Authorization: Bearer {{$auth.token("customer")}}
+
+### One order with its items. Clean Code shows 34.90, the price when it was bought, although catalog sells it
+# for 39.90 now (GET {{catalog}}/products/1)
+GET {{order}}/orders/1
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Order 2 exists, but belongs to another customer -> 404 "Order 2 not found"...
+GET {{order}}/orders/2
+Authorization: Bearer {{$auth.token("customer")}}
+
+### ...word for word the same answer as for an order that does not exist
+GET {{order}}/orders/999999
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Not a number -> 400
+GET {{order}}/orders/abc
+Authorization: Bearer {{$auth.token("customer")}}
+
+### As bob (admin, the "shop-web" login from the catalog requests) -> 403: an admin is not a customer
+GET {{order}}/orders
+Authorization: Bearer {{$auth.token("shop-web")}}
+
+### Without a token -> 401
+GET {{order}}/orders
+
+### Is order running? Public, no token -> {"status":"UP"}
+GET {{order}}/actuator/health
