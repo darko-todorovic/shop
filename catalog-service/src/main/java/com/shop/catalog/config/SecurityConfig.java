@@ -23,6 +23,9 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // Spring Boot's error page, used when an error happens outside our controllers
                         .requestMatchers("/error").permitAll()
+                        // Internal endpoints for other services (stock reservations). Only service accounts have the
+                        // "service" role (Keycloak client order-service, step 6.5); no user has it, not even an admin
+                        .requestMatchers("/internal/**").hasRole("service")
                         // Everything else (create, change, delete, and any unknown URL) needs the admin role
                         .anyRequest().hasRole("admin"))
                 // Accept "Authorization: Bearer <JWT>" and check the token (signature, issuer, expiry)

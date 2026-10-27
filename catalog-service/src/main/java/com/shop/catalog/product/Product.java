@@ -58,6 +58,15 @@ public class Product {
         this.category = category;
     }
 
+    // Takes stock away for a reservation. The caller checks the stock first and reports a shortage to its client;
+    // this check only stops a bug from ever making the stock negative
+    public void removeStock(int quantity) {
+        if (quantity > stock) {
+            throw new IllegalStateException("Product " + id + " has only " + stock + " in stock, not " + quantity);
+        }
+        stock -= quantity;
+    }
+
     public Long getId() {
         return id;
     }
