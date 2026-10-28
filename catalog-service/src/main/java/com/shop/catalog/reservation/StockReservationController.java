@@ -2,8 +2,10 @@ package com.shop.catalog.reservation;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,7 +27,16 @@ public class StockReservationController {
         this.reservationService = reservationService;
     }
 
-    // 200 with what is reserved, also when the same order is sent again (nothing is reserved twice)
+    // 200 with what is reserved, also when the same order is sent again (nothing is reserved twice).
+    //
+    // Two orders that want the last pieces at the same moment: the one that commits second fails (@Version in
+    // Product). Retry it: the new attempt is a NEW transaction that reads the stock again, now 0, and answers 409
+    // "not enough stock" like for any other customer who comes too late.
+    // The retry is HERE, outside the service: the conflict only shows when the service's transaction commits, after
+    // reserve() has returned. A retry inside that transaction would come too late, and would reuse the old data.
+    // Up to 3 more attempts, 20 ms apart, plus up to 10 ms at random (jitter), so two requests that collided do not
+    // collide again at exactly the same moment
+    @Retryable(includes = OptimisticLockingFailureException.class, maxRetries = 3, delay = 20, jitter = 10)
     @PostMapping
     public ReservationResponse reserve(@Valid @RequestBody ReservationRequest request) {
         return reservationService.reserve(request);

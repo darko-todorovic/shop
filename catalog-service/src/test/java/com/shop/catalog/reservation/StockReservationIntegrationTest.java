@@ -9,15 +9,20 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 
 import static com.shop.catalog.TestTokens.withRole;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // POST /internal/stock-reservations through the whole service: security -> controller -> service -> real Postgres
 // and Redis. Every test starts with a Chess Set (1 in stock) and Clean Code (10 in stock)
@@ -35,6 +40,9 @@ class StockReservationIntegrationTest {
 
     @Autowired
     StockReservationRepository reservationRepository;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private Product chessSet;
     private Product cleanCode;
@@ -161,6 +169,31 @@ class StockReservationIntegrationTest {
 
         assertThat(mvc.get().uri("/products/{id}", cleanCode.getId()))
                 .bodyJson().extractingPath("$.stock").isEqualTo(8);
+    }
+
+    // The race from the live demo, step by step in one thread, so it happens the same way every time.
+    // Transaction 1 reads Clean Code (stock 10, version 0). Before it writes, transaction 2 reads the same row, takes 1
+    // piece and commits (stock 9, version 1). Then transaction 1 takes 2 pieces from its OLD copy: 10 - 2 = 8.
+    // Without @Version its UPDATE would overwrite the 9: 3 pieces taken, but the stock would say only 2 are gone
+    // (a lost update). With @Version, its "where id = ? and version = 0" finds no row, and its commit fails
+    @Test
+    void aChangeBasedOnAnOldVersionIsRejected() {
+        TransactionTemplate first = new TransactionTemplate(transactionManager);
+        TransactionTemplate second = new TransactionTemplate(transactionManager);
+        // REQUIRES_NEW: a transaction of its own (with its own database connection), committed when it ends,
+        // while the first one waits, still open
+        second.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        assertThatThrownBy(() -> first.executeWithoutResult(status -> {
+            Product oldCopy = productRepository.findById(cleanCode.getId()).orElseThrow();
+
+            second.executeWithoutResult(s -> productRepository.findById(cleanCode.getId()).orElseThrow()
+                    .removeStock(1));
+
+            oldCopy.removeStock(2);
+        })).isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(stockOf(cleanCode)).isEqualTo(9); // the second transaction's change is kept
     }
 
     @Test

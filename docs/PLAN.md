@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.4
+**Current step:** 6.5
 
 ---
 
@@ -497,7 +497,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a `CartClient` that forwards the user's JWT.
   Learn: token relay, and when it is the right choice.
 
-- [ ] **6.4 Stock reservation in catalog**
+- [x] **6.4 Stock reservation in catalog**
   Build: a new migration with a `stock_reservation` table; `POST /internal/stock-reservations` (all or nothing per order); `@Version` on product.
   Learn: overselling and race conditions, optimistic vs pessimistic locking, transactions.
 

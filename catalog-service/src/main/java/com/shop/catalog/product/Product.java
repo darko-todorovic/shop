@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -35,6 +36,15 @@ public class Product {
     private Category category;
 
     private Instant createdAt;
+
+    // Optimistic locking: Hibernate adds "and version = <the version we read>" to every UPDATE of this product and
+    // raises the version by one. When two transactions read the same version and both change the product (two
+    // reservations of the last piece), the second UPDATE finds no row: its commit fails with
+    // ObjectOptimisticLockingFailureException instead of overwriting the first one's stock (a "lost update").
+    // "Optimistic": nothing is locked while reading; a conflict is detected only when writing. No getter, no setter:
+    // only Hibernate touches it
+    @Version
+    private long version;
 
     protected Product() {
     }
