@@ -15,3 +15,20 @@ Authorization: Bearer {{$auth.token("shop-web")}}
 
 ### The same request without a token -> 401
 GET {{keycloak}}/protocol/openid-connect/userinfo
+
+### A token for order-service itself: the client credentials grant (step 6.5). No user, no login page: the client
+# proves who it is with its id and secret (here as HTTP Basic). The answer has no refresh_token: when the token
+# expires (expires_in, seconds), the service simply asks again. Paste access_token into https://jwt.io to see
+# realm_access.roles = ["service", ...] and azp = "order-service"
+POST {{keycloak}}/protocol/openid-connect/token
+Authorization: Basic order-service order-service-dev-secret
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+
+### The same with a wrong secret -> 401 "unauthorized_client"
+POST {{keycloak}}/protocol/openid-connect/token
+Authorization: Basic order-service wrong-secret
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials

@@ -21,6 +21,9 @@ docker compose -f docker/compose.yml down -v   # stop and delete all data
 
 Admin console: http://localhost:8180 (admin / admin). Development users of the `shop` realm:
 `alice` / `alice` (role customer) and `bob` / `bob` (role admin).
+The confidential client `order-service` (secret `order-service-dev-secret`, development only) gets tokens for
+the service itself with the client credentials grant. Its service account has the role `service`, which catalog's
+`/internal/**` endpoints require.
 
 The realm is defined in `docker/keycloak/shop-realm.json` and imported when a new Keycloak container starts.
 Changes made in the admin console are lost when the container is recreated. To keep them, export the realm
