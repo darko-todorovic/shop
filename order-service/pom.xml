@@ -45,6 +45,14 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- OAuth2 CLIENT: order-service gets tokens for itself from Keycloak (client credentials) and attaches them to
+             its calls to other services' /internal/** endpoints. The resource server above is the other direction:
+             checking the tokens that come IN -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
+
         <!-- Bean Validation (Hibernate Validator): @NotNull, @Min, ... on request DTOs -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

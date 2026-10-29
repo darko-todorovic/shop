@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.5
+**Current step:** 6.6
 
 ---
 
@@ -501,7 +501,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a new migration with a `stock_reservation` table; `POST /internal/stock-reservations` (all or nothing per order); `@Version` on product.
   Learn: overselling and race conditions, optimistic vs pessimistic locking, transactions.
 
-- [ ] **6.5 Service-to-service authentication**
+- [x] **6.5 Service-to-service authentication**
   Build: Keycloak client `order-service` (client credentials, `service` role); `RestClient` gets and attaches the token automatically; catalog `/internal/**` requires `service`.
   Learn: the client credentials grant, token caching, service accounts.
 
