@@ -32,7 +32,7 @@ class OrderRepositoryIntegrationTest {
 
         assertThat(jdbc.sql("select status, total from orders where id = ?")
                 .param(saved.getId()).query().singleRow())
-                .containsEntry("status", "PENDING_PAYMENT") // the name, not a number
+                .containsEntry("status", "NEW") // the name, not a number
                 .containsEntry("total", new BigDecimal("138.80"));
         // Two rows, although we only saved the order: cascade saved the items
         assertThat(jdbc.sql("""
@@ -54,7 +54,7 @@ class OrderRepositoryIntegrationTest {
 
             assertThat(loaded).isNotSameAs(order);
             assertThat(loaded.getCustomerId()).isEqualTo("alice-id");
-            assertThat(loaded.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+            assertThat(loaded.getStatus()).isEqualTo(OrderStatus.NEW);
             assertThat(loaded.getTotal()).isEqualTo(new BigDecimal("138.80"));
             assertThat(loaded.getCreatedAt()).isEqualTo(order.getCreatedAt());
             assertThat(loaded.getItems())

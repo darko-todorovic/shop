@@ -52,10 +52,10 @@ public class Order {
     protected Order() {
     }
 
-    // Every order starts waiting for its payment, without items
+    // Every order starts as a draft (NEW), without items
     public Order(String customerId) {
         this.customerId = customerId;
-        this.status = OrderStatus.PENDING_PAYMENT;
+        this.status = OrderStatus.NEW;
         this.total = BigDecimal.ZERO.setScale(2); // 0.00, the same 2 decimals as the column
         // Postgres stores microseconds; without truncating, the value in memory would differ from the stored one
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -66,6 +66,15 @@ public class Order {
         OrderItem item = new OrderItem(this, productId, productName, unitPrice, quantity);
         items.add(item);
         total = total.add(item.getLineTotal());
+    }
+
+    // catalog has reserved the stock: the draft becomes a real order, waiting for its payment.
+    // Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails loudly
+    public void stockReserved() {
+        if (status != OrderStatus.NEW) {
+            throw new IllegalStateException("Order " + id + " is " + status + ", not NEW");
+        }
+        status = OrderStatus.PENDING_PAYMENT;
     }
 
     public Long getId() {

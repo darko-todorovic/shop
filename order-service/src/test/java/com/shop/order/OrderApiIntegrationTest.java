@@ -103,15 +103,33 @@ class OrderApiIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Order 999999 not found");
     }
 
+    // A checkout that has not got its stock yet (or never will): alice must not see it, neither in the list nor
+    // by its id
+    @Test
+    void draftsAreNotShown() {
+        Order draft = new Order("alice-id");
+        draft.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
+        Long draftId = orders.save(draft).getId();
+
+        assertThat(mvc.get().uri("/orders").with(user("alice-id", "customer")))
+                .bodyJson().extractingPath("$.content[*].id").convertTo(list(Long.class))
+                .containsExactly(aliceNewer.getId(), aliceOlder.getId());
+        assertThat(mvc.get().uri("/orders/{id}", draftId).with(user("alice-id", "customer")))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Order " + draftId + " not found");
+    }
+
     @Test
     void onlyCustomersHaveOrders() {
         assertThat(mvc.get().uri("/orders")).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(mvc.get().uri("/orders").with(user("bob-id", "admin"))).hasStatus(HttpStatus.FORBIDDEN);
     }
 
+    // A placed order: its stock is reserved, so it waits for payment (and is shown)
     private static Order order(String customerId, long productId, String name, String price, int quantity) {
         Order order = new Order(customerId);
         order.addItem(productId, name, new BigDecimal(price), quantity);
+        order.stockReserved();
         return order;
     }
 }

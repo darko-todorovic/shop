@@ -12,12 +12,32 @@ import static org.assertj.core.api.Assertions.tuple;
 class OrderTest {
 
     @Test
-    void aNewOrderWaitsForPaymentAndHasNoItems() {
+    void aNewOrderIsADraftWithoutItems() {
         Order order = new Order("alice-id");
 
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(order.getItems()).isEmpty();
         assertThat(order.getTotal()).isEqualTo(new BigDecimal("0.00"));
+    }
+
+    @Test
+    void reservedStockMakesTheDraftWaitForPayment() {
+        Order order = new Order("alice-id");
+
+        order.stockReserved();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    // Only a draft can get its stock reserved. A second call is a bug in checkout: it must not go unnoticed
+    @Test
+    void onlyADraftCanGetItsStockReserved() {
+        Order order = new Order("alice-id");
+        order.stockReserved();
+
+        assertThatThrownBy(order::stockReserved)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageEndingWith("is PENDING_PAYMENT, not NEW");
     }
 
     // isEqualTo on BigDecimal also compares the scale: 79.8 is NOT equal to 79.80. So these checks also prove
