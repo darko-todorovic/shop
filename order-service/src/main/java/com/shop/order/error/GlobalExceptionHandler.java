@@ -1,7 +1,10 @@
 package com.shop.order.error;
 
+import com.shop.order.EmptyCartException;
 import com.shop.order.OrderNotFoundException;
 import com.shop.order.cart.CartUnavailableException;
+import com.shop.order.catalog.CatalogUnavailableException;
+import com.shop.order.catalog.NotEnoughStockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
@@ -14,7 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 // The same error format as catalog and cart (ProblemDetail, RFC 9457), copied from there: a client should see one
 // format from every service. The parent class already handles Spring's own errors (GET /orders/abc -> 400,
-// unknown URL, wrong HTTP method...). Only the parts order needs so far are copied; checkout (6.6) adds more
+// unknown URL, wrong HTTP method...). Only the parts order needs are copied
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -34,6 +37,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         // e.getCause() is what the HTTP client threw; its message names the request ("I/O error on GET request
         // for http://..."). The innermost cause says what went wrong underneath (refused, timed out, ...)
         log.warn("cart-service unavailable: {} (cause: {})",
+                e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Checkout is temporarily unavailable, please try again later");
+    }
+
+    // Checkout with an empty cart: valid request, but the current data does not allow it -> 409
+    @ExceptionHandler(EmptyCartException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail handleEmptyCart(EmptyCartException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    // Not enough stock for some products: 409 with each of them, as catalog reported it, so the client can tell the
+    // customer what to change: "shortages": [{"productId": 25, "requested": 2, "available": 1}]
+    @ExceptionHandler(NotEnoughStockException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail handleNotEnoughStock(NotEnoughStockException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Some products are not available in the requested quantity");
+        problem.setProperty("shortages", e.getShortages());
+        return problem;
+    }
+
+    // catalog gave no clear answer: temporary, 503, the same message as when cart is down
+    @ExceptionHandler(CatalogUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail handleCatalogUnavailable(CatalogUnavailableException e) {
+        log.warn("catalog-service unavailable: {} (cause: {})",
                 e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Checkout is temporarily unavailable, please try again later");

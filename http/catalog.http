@@ -131,7 +131,7 @@ Content-Type: application/json
 # credentials grant (client id + secret), so no login window opens. Its token has the realm role "service".
 
 ### Reserve 1 Clean Code (product 1) for order 1000 -> 200. Clean Code's stock goes down by 1 and stays down until
-# reservations can be released (Phase 8). Send it again: nothing more is reserved, the same order counts only once
+# reservations can be released (Phase 9). Send it again: nothing more is reserved, the same order counts only once
 POST {{catalog}}/internal/stock-reservations
 Authorization: Bearer {{$auth.token("order-service")}}
 Content-Type: application/json
