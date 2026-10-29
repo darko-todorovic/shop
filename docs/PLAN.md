@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.7
+**Current step:** 7.1
 
 ---
 
@@ -511,7 +511,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: read the cart → save a draft (`NEW`) → reserve stock → `PENDING_PAYMENT`; 409 when something is out of stock (the draft is deleted), 503 when catalog does not answer (the draft stays).
   Learn: coordinating sync calls, what can go wrong between the steps (a preview of sagas).
 
-- [ ] **6.7 Checkout tests**
+- [x] **6.7 Checkout tests**
   Build: WireMock for cart and catalog, Testcontainers Postgres, mock JWTs.
   Learn: testing a flow that depends on several services.
 

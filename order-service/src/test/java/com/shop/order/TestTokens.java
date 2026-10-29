@@ -17,8 +17,16 @@ public final class TestTokens {
 
     // Usage: mvc.get().uri("/orders").with(user("alice-id", "customer"))
     public static JwtRequestPostProcessor user(String id, String role) {
+        return user(id, role, "token");
+    }
+
+    // The same, with the token's text chosen by the test, to check where order sends it (token relay).
+    // Everything goes into ONE .jwt(...) call: each call starts a new token, so a second call would lose the first's
+    // claims, and with them the role
+    public static JwtRequestPostProcessor user(String id, String role, String tokenValue) {
         return jwt()
-                .jwt(token -> token.subject(id).claim("realm_access", Map.of("roles", List.of(role))))
+                .jwt(token -> token.tokenValue(tokenValue).subject(id)
+                        .claim("realm_access", Map.of("roles", List.of(role))))
                 .authorities(new KeycloakRealmRoleConverter());
     }
 }
