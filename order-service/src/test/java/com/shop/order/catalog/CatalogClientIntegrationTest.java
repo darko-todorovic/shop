@@ -18,8 +18,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.HttpClientErrorException;
 
+import java.time.Duration;
 import java.util.List;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -30,11 +32,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.unauthorized;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // CatalogClient as Spring builds it: the "catalog" group's RestClient with order-service's own token. Two WireMock
-// servers play Keycloak's token endpoint and catalog-service, and record every request they get
-@SpringBootTest
+// servers play Keycloak's token endpoint and catalog-service, and record every request they get.
+// The last tests go through StockReservations: how catalog's real HTTP answers become order's exceptions
+@SpringBootTest(properties = "spring.http.serviceclient.catalog.read-timeout=500ms") // short: the timeout test is quick
 @Import(TestcontainersConfiguration.class)
 class CatalogClientIntegrationTest {
 
@@ -57,6 +61,9 @@ class CatalogClientIntegrationTest {
 
     @Autowired
     CatalogClient catalogClient;
+
+    @Autowired
+    StockReservations stockReservations;
 
     // Where order keeps the tokens it got (one per name)
     @Autowired
@@ -135,6 +142,56 @@ class CatalogClientIntegrationTest {
         reserve(18);
 
         keycloak.verify(2, postRequestedFor(urlEqualTo("/token")));
+    }
+
+    // catalog's real 409 for an order it cannot fill: a ProblemDetail with the missing products. order reads the
+    // shortages out of it and ignores the rest
+    @Test
+    void notEnoughStockComesWithTheMissingProducts() {
+        catalog.stubFor(post("/internal/stock-reservations").willReturn(aResponse()
+                .withStatus(409)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("""
+                        {"type": "about:blank", "title": "Conflict", "status": 409,
+                         "detail": "Not enough stock for order 17", "instance": "/internal/stock-reservations",
+                         "shortages": [{"productId": 25, "requested": 2, "available": 1},
+                                       {"productId": 7, "requested": 1, "available": 0}]}
+                        """)));
+
+        assertThatThrownBy(() -> stockReservations.reserve(17, List.of(
+                new StockReservationRequest.Item(25L, 2), new StockReservationRequest.Item(7L, 1))))
+                .isInstanceOfSatisfying(NotEnoughStockException.class, e -> assertThat(e.getShortages())
+                        .containsExactly(
+                                new NotEnoughStockException.Shortage(25L, 2, 1),
+                                new NotEnoughStockException.Shortage(7L, 1, 0)));
+    }
+
+    // catalog's 409 after its retries ran out ("changed by someone else at the same moment"): no shortages in it.
+    // Not a stock problem, a temporary one
+    @Test
+    void aConflictWithoutShortagesIsTemporary() {
+        catalog.stubFor(post("/internal/stock-reservations").willReturn(aResponse()
+                .withStatus(409)
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody("""
+                        {"title": "Conflict", "status": 409,
+                         "detail": "The data was changed by someone else at the same moment, please try again"}
+                        """)));
+
+        assertThatThrownBy(() -> stockReservations.reserve(17, List.of(new StockReservationRequest.Item(25L, 1))))
+                .isInstanceOf(CatalogUnavailableException.class);
+    }
+
+    // "catalog" answers only after 5 seconds; the read timeout (500 ms in this test) cuts it off
+    @Test
+    void slowCatalogIsCutOffByTheReadTimeout() {
+        catalog.stubFor(post("/internal/stock-reservations").willReturn(ok().withFixedDelay(5000)));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> stockReservations.reserve(17, List.of(new StockReservationRequest.Item(25L, 1))))
+                .isInstanceOf(CatalogUnavailableException.class)
+                .rootCause().hasMessageContaining("timed out");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
     }
 
     private void reserve(long orderId) {
