@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 6.1
+**Current step:** 7.1
 
 ---
 
@@ -181,8 +181,8 @@ Each service has **its own copy** of the event classes it uses. There is no shar
 3. They add items to the cart. Cart asks catalog for the current price **(sync)** and saves the cart in Redis.
 4. They check out with `POST /orders`. order-service:
    1. reads the cart from cart **(sync, token relay)**,
-   2. reserves stock in catalog **(sync, client credentials)**, or returns 409 if something is out of stock,
-   3. saves the order as `PENDING_PAYMENT`,
+   2. saves the order as a draft (`NEW`, never shown to the customer), which gives it the id that labels the reservation,
+   3. reserves stock in catalog **(sync, client credentials)**: then the order becomes `PENDING_PAYMENT`. Out of stock: the draft is deleted and the answer is 409. No answer from catalog: the draft stays `NEW` (catalog may have reserved), and the answer is 503,
    4. asks payment to create a Stripe Checkout Session **(sync)** and returns `checkoutUrl`,
    5. publishes `OrderPlaced` **(Kafka)**, and cart clears itself when it receives it.
 5. The customer pays on Stripe's own page with the test card `4242 4242 4242 4242`.
@@ -195,10 +195,12 @@ Each service has **its own copy** of the event classes it uses. There is no shar
 ### Order status
 
 ```
-PENDING_PAYMENT ──PaymentSucceeded──► PAID
-       │
-       └──────PaymentFailed────────► CANCELLED
+NEW ──stock reserved──► PENDING_PAYMENT ──PaymentSucceeded──► PAID
+                               │
+                               └──────PaymentFailed────────► CANCELLED
 ```
+
+`NEW` is a draft during checkout: saved, but its stock is not reserved yet. Customers never see it.
 
 ### Stock reservation status (in catalog)
 
@@ -485,31 +487,31 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 6: order-service and checkout with sync calls
 
-- [ ] **6.1 order-service skeleton and data model**
+- [x] **6.1 order-service skeleton and data model**
   Build: a new module (8083, Config Server and Eureka from the start); Flyway tables `orders` and `order_item`; entities and a status enum.
   Learn: an aggregate (an order and its items), why the price is copied, `BigDecimal` for money.
 
-- [ ] **6.2 "My orders"**
+- [x] **6.2 "My orders"**
   Build: `GET /orders`, `GET /orders/{id}`, returning only the caller's own orders.
   Learn: authorization based on data (not only roles), 404 vs 403 for another user's order.
 
-- [ ] **6.3 order → cart with token relay**
+- [x] **6.3 order → cart with token relay**
   Build: a `CartClient` that forwards the user's JWT.
   Learn: token relay, and when it is the right choice.
 
-- [ ] **6.4 Stock reservation in catalog**
+- [x] **6.4 Stock reservation in catalog**
   Build: a new migration with a `stock_reservation` table; `POST /internal/stock-reservations` (all or nothing per order); `@Version` on product.
   Learn: overselling and race conditions, optimistic vs pessimistic locking, transactions.
 
-- [ ] **6.5 Service-to-service authentication**
+- [x] **6.5 Service-to-service authentication**
   Build: Keycloak client `order-service` (client credentials, `service` role); `RestClient` gets and attaches the token automatically; catalog `/internal/**` requires `service`.
   Learn: the client credentials grant, token caching, service accounts.
 
-- [ ] **6.6 Checkout: `POST /orders`**
-  Build: read the cart → reserve stock → save `PENDING_PAYMENT`; 409 when something is out of stock.
+- [x] **6.6 Checkout: `POST /orders`**
+  Build: read the cart → save a draft (`NEW`) → reserve stock → `PENDING_PAYMENT`; 409 when something is out of stock (the draft is deleted), 503 when catalog does not answer (the draft stays).
   Learn: coordinating sync calls, what can go wrong between the steps (a preview of sagas).
 
-- [ ] **6.7 Checkout tests**
+- [x] **6.7 Checkout tests**
   Build: WireMock for cart and catalog, Testcontainers Postgres, mock JWTs.
   Learn: testing a flow that depends on several services.
 
@@ -534,6 +536,10 @@ catalog-service/src/main/java/com/shop/catalog/
 - [ ] **7.5 Kafka tests**
   Build: Testcontainers Kafka + Awaitility for producer and consumer tests.
   Learn: testing asynchronous code.
+
+- [ ] **7.6 Idempotent checkout**
+  Build: `POST /orders` takes an `Idempotency-Key` header (a UUID per checkout attempt, stored with the order, unique); the same key again returns the order already placed instead of placing another.
+  Learn: why a double-click or a client's retry can place two orders while the cart is emptied asynchronously, idempotency keys (as in Stripe's API).
 
 ### Phase 8: payment-service and Stripe
 
@@ -571,15 +577,19 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: consume `OrderPaid` → confirm the reservation; `OrderCancelled` → release it; clear the cache.
   Learn: compensating actions.
 
-- [ ] **9.3 notification-service + Mailpit**
+- [ ] **9.3 Clean up stale drafts**
+  Build: a `@Scheduled` job in order cancels drafts (`NEW`) older than 5 minutes and publishes `OrderCancelled`, so catalog releases whatever it may have reserved for them.
+  Learn: reconciliation, why a timeout leaves the outcome unknown, compensating instead of retrying when the customer was already told "it did not work".
+
+- [ ] **9.4 notification-service + Mailpit**
   Build: Mailpit in compose; a new module (8085) with no database that consumes `OrderPaid` and sends an email with Spring Mail.
   Learn: two consumer groups receiving the same event, a service without a database.
 
-- [ ] **9.4 Walkthrough: a successful purchase**
+- [ ] **9.5 Walkthrough: a successful purchase**
   Build: a full purchase script in `http/`.
   Learn: following one order through Eureka, Kafka UI, the databases, Mailpit and the Stripe dashboard.
 
-- [ ] **9.5 Walkthrough: failures**
+- [ ] **9.6 Walkthrough: failures**
   Build: test an abandoned payment (expired session), out of stock, a service down during checkout, a consumer that is down (its messages wait in Kafka).
   Learn: eventual consistency, what the user sees in each case.
 

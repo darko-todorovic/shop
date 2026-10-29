@@ -125,3 +125,39 @@ Content-Type: application/json
 {
   "name": "Books"
 }
+
+### ===== Internal: stock reservations (step 6.4). Only for other services, never routed by the gateway =====
+# These requests log in as order-service itself: the "order-service" login in http-client.env.json uses the client
+# credentials grant (client id + secret), so no login window opens. Its token has the realm role "service".
+
+### Reserve 1 Clean Code (product 1) for order 1000 -> 200. Clean Code's stock goes down by 1 and stays down until
+# reservations can be released (Phase 9). Send it again: nothing more is reserved, the same order counts only once
+POST {{catalog}}/internal/stock-reservations
+Authorization: Bearer {{$auth.token("order-service")}}
+Content-Type: application/json
+
+{
+  "orderId": 1000,
+  "items": [{"productId": 1, "quantity": 1}]
+}
+
+### Refactoring (product 7) is out of stock -> 409 listing the missing products. Nothing is reserved, not even
+# the Clean Code that is in stock: all or nothing
+POST {{catalog}}/internal/stock-reservations
+Authorization: Bearer {{$auth.token("order-service")}}
+Content-Type: application/json
+
+{
+  "orderId": 1001,
+  "items": [{"productId": 1, "quantity": 1}, {"productId": 7, "quantity": 1}]
+}
+
+### The same as a person: bob (admin) -> 403. /internal/** needs the role "service", which no user has
+POST {{catalog}}/internal/stock-reservations
+Authorization: Bearer {{$auth.token("shop-web")}}
+Content-Type: application/json
+
+{
+  "orderId": 1002,
+  "items": [{"productId": 1, "quantity": 1}]
+}

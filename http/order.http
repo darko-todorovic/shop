@@ -1,0 +1,64 @@
+# order-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# Orders need the customer role: the "customer" login (alice/alice), like in cart.http.
+# With the dev profile, order-service starts with four demo orders (db/dev/V1_1__insert_demo_orders.sql):
+# 1, 3 and 4 are alice's, 2 belongs to another customer.
+
+### My orders, newest first: 4, 3, 1 (not 2). Summaries only, without items
+GET {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+
+### The second page with 2 orders per page: only order 1. "page" shows totalElements 3 and totalPages 2
+GET {{order}}/orders?page=1&size=2
+Authorization: Bearer {{$auth.token("customer")}}
+
+### A sort parameter is ignored: still newest first
+GET {{order}}/orders?sort=id,asc
+Authorization: Bearer {{$auth.token("customer")}}
+
+### One order with its items. Clean Code shows 34.90, the price when it was bought, although catalog sells it
+# for 39.90 now (GET {{catalog}}/products/1)
+GET {{order}}/orders/1
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Order 2 exists, but belongs to another customer -> 404 "Order 2 not found"...
+GET {{order}}/orders/2
+Authorization: Bearer {{$auth.token("customer")}}
+
+### ...word for word the same answer as for an order that does not exist
+GET {{order}}/orders/999999
+Authorization: Bearer {{$auth.token("customer")}}
+
+### Not a number -> 400
+GET {{order}}/orders/abc
+Authorization: Bearer {{$auth.token("customer")}}
+
+### As bob (admin, the "shop-web" login from the catalog requests) -> 403: an admin is not a customer
+GET {{order}}/orders
+Authorization: Bearer {{$auth.token("shop-web")}}
+
+### Without a token -> 401
+GET {{order}}/orders
+
+### Is order running? Public, no token -> {"status":"UP"}
+GET {{order}}/actuator/health
+
+### ===== Checkout (step 6.6). Needs cart AND catalog running too =====
+# Fill alice's cart first (cart.http, e.g. "Put product 1 into the cart"). Checkout then:
+#   reads the cart (alice's token) -> saves a draft (NEW) -> reserves the stock in catalog (order-service's own
+#   token) -> the draft becomes PENDING_PAYMENT.
+# The stock stays reserved in catalog's dev data (releasing comes in Phase 9), and the cart is NOT emptied yet:
+# cart empties itself when it hears about the order through Kafka (Phase 7). Every click places another order.
+
+### Place an order from alice's cart -> 201, Location: /orders/{id}, the order with its items (PENDING_PAYMENT)
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+
+### With an empty cart -> 409 "Your cart is empty".
+# With a product that is out of stock in the cart (e.g. PUT {{cart}}/cart/items/7, Refactoring has 0) -> 409 with
+# "shortages", and no order is left behind
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+
+### As bob (admin) -> 403: only customers check out
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("shop-web")}}

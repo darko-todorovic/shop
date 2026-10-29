@@ -104,6 +104,15 @@
         "clientRole": false,
         "containerId": "26d5bd81-c737-40de-b4f0-53f92ca11c56",
         "attributes": {}
+      },
+      {
+        "id": "a84bb87f-47f5-4fff-9b72-d89ce4ae50fc",
+        "name": "service",
+        "description": "Another service of the shop (a service account), never a person. Required by /internal/** endpoints",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "26d5bd81-c737-40de-b4f0-53f92ca11c56",
+        "attributes": {}
       }
     ],
     "client": {
@@ -574,6 +583,24 @@
       ],
       "notBefore": 0,
       "groups": []
+    },
+    {
+      "id": "2334bb83-8efa-4579-8327-d904d827f309",
+      "username": "service-account-order-service",
+      "emailVerified": false,
+      "createdTimestamp": 1793218113944,
+      "enabled": true,
+      "totp": false,
+      "serviceAccountClientId": "order-service",
+      "credentials": [],
+      "disableableCredentialTypes": [],
+      "requiredActions": [],
+      "realmRoles": [
+        "default-roles-shop",
+        "service"
+      ],
+      "notBefore": 0,
+      "groups": []
     }
   ],
   "scopeMappings": [
@@ -955,6 +982,44 @@
         "organization",
         "microprofile-jwt"
       ]
+    },
+    {
+      "id": "9031ba56-a28b-4f86-bcdf-b916749543a1",
+      "clientId": "order-service",
+      "name": "order-service",
+      "description": "order-service calling other services with its own token (client credentials grant)",
+      "enabled": true,
+      "alwaysDisplayInConsole": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "order-service-dev-secret",
+      "redirectUris": [],
+      "webOrigins": [],
+      "notBefore": 0,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "publicClient": false,
+      "frontchannelLogout": false,
+      "protocol": "openid-connect",
+      "attributes": {
+        "realm_client": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "standard.token.exchange.enabled": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "authenticationFlowBindingOverrides": {},
+      "fullScopeAllowed": true,
+      "nodeReRegistrationTimeout": -1,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": []
     }
   ],
   "clientScopes": [

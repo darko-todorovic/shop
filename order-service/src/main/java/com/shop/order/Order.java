@@ -1,0 +1,104 @@
+package com.shop.order;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+// One row of the "orders" table, together with its items: an AGGREGATE. The order is its root, and the only way in.
+// Items are added through addItem(), never on their own (there is no OrderItemRepository), so the order can keep its
+// rules: the total always matches the items. Saving the order saves its items too (cascade)
+@Entity
+@Table(name = "orders")
+public class Order {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String customerId;
+
+    // Stored as the constant's name ("PENDING_PAYMENT"). The default, ORDINAL, would store its position (0, 1, 2),
+    // and adding a constant in the middle later would silently change the meaning of every existing row
+    @Enumerated(EnumType.STRING)
+    private OrderStatus status;
+
+    private BigDecimal total;
+
+    private Instant createdAt;
+
+    // One order has many items; OrderItem.order owns the foreign key (mappedBy).
+    // cascade ALL: saving or deleting the order does the same to its items.
+    // orphanRemoval: an item taken out of this list is deleted from the table, it cannot exist without its order.
+    // LAZY (the default for collections): the items are loaded only when the list is first used.
+    // @OrderBy: loaded in the order they were added (ascending id). Without it, the database may return them in any order
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    private List<OrderItem> items = new ArrayList<>();
+
+    protected Order() {
+    }
+
+    // Every order starts as a draft (NEW), without items
+    public Order(String customerId) {
+        this.customerId = customerId;
+        this.status = OrderStatus.NEW;
+        this.total = BigDecimal.ZERO.setScale(2); // 0.00, the same 2 decimals as the column
+        // Postgres stores microseconds; without truncating, the value in memory would differ from the stored one
+        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    // The product's name and price are copied from catalog at checkout and never change afterwards
+    public void addItem(long productId, String productName, BigDecimal unitPrice, int quantity) {
+        OrderItem item = new OrderItem(this, productId, productName, unitPrice, quantity);
+        items.add(item);
+        total = total.add(item.getLineTotal());
+    }
+
+    // catalog has reserved the stock: the draft becomes a real order, waiting for its payment.
+    // Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails loudly
+    public void stockReserved() {
+        if (status != OrderStatus.NEW) {
+            throw new IllegalStateException("Order " + id + " is " + status + ", not NEW");
+        }
+        status = OrderStatus.PENDING_PAYMENT;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    // Read-only for everyone else: changing the list from outside would skip addItem() and leave a wrong total
+    public List<OrderItem> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+}

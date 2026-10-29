@@ -21,6 +21,9 @@ docker compose -f docker/compose.yml down -v   # stop and delete all data
 
 Admin console: http://localhost:8180 (admin / admin). Development users of the `shop` realm:
 `alice` / `alice` (role customer) and `bob` / `bob` (role admin).
+The confidential client `order-service` (secret `order-service-dev-secret`, development only) gets tokens for
+the service itself with the client credentials grant. Its service account has the role `service`, which catalog's
+`/internal/**` endpoints require.
 
 The realm is defined in `docker/keycloak/shop-realm.json` and imported when a new Keycloak container starts.
 Changes made in the admin console are lost when the container is recreated. To keep them, export the realm
@@ -54,7 +57,8 @@ Start in this order:
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
 It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
-also gets demo data and SQL logging. Without a profile a service stops at startup, because it has no addresses.
+and order also get demo data (products; orders for alice) and SQL logging. Without a profile a service stops at
+startup, because it has no addresses.
 From a terminal:
 
 ```shell
@@ -62,14 +66,15 @@ java -jar config-server/target/config-server-0.0.1-SNAPSHOT.jar                 
 java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8761, second
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
+java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
 To see load balancing, start a second catalog: the run configuration "catalog-service (2nd instance, 8091)", or
 `--server.port=8091` from a terminal. Cart's calls then alternate between the two.
 
-Requests for every service are in `http/` (IntelliJ HTTP Client). Cart requests log in as `alice` (customer),
-catalog changes as `bob` (admin).
+Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order requests log in as `alice`
+(customer), catalog changes as `bob` (admin).
 
 ## Build
 

@@ -1,0 +1,173 @@
+package com.shop.order;
+
+import com.shop.order.cart.CartContents;
+import com.shop.order.cart.CartLine;
+import com.shop.order.cart.CartUnavailableException;
+import com.shop.order.cart.CustomerCart;
+import com.shop.order.catalog.CatalogUnavailableException;
+import com.shop.order.catalog.NotEnoughStockException;
+import com.shop.order.catalog.StockReservationRequest;
+import com.shop.order.catalog.StockReservations;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.client.ResourceAccessException;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static com.shop.order.TestTokens.user;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+// Checkout's coordination: for each way it can go, which answer the customer gets and what stays in the database.
+// The real controller, service and Postgres; only cart and catalog are replaced, by Mockito mocks of their adapters
+// (CustomerCart, StockReservations), so every answer, failures included, comes on demand.
+// The real HTTP calls to both services come in 6.7, with WireMock
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class CheckoutIntegrationTest {
+
+    private static final CartLine SPRING_IN_ACTION = new CartLine(5L, "Spring in Action", new BigDecimal("44.99"), 3);
+    private static final CartLine KAFKA_BOOK = new CartLine(6L, "Kafka: The Definitive Guide", new BigDecimal("42.50"), 1);
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Autowired
+    OrderRepository orders;
+
+    @MockitoBean
+    CustomerCart customerCart;
+
+    @MockitoBean
+    StockReservations stockReservations;
+
+    @BeforeEach
+    void setUp() {
+        orders.deleteAll();
+    }
+
+    @Test
+    void placesAnOrderFromTheCart() {
+        cartContains(SPRING_IN_ACTION, KAFKA_BOOK);
+
+        MvcTestResult result = checkout();
+
+        // 3 x 44.99 + 42.50 = 177.47
+        assertThat(result)
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"status": "PENDING_PAYMENT", "total": 177.47,
+                         "items": [
+                           {"productId": 5, "name": "Spring in Action", "unitPrice": 44.99, "quantity": 3,
+                            "lineTotal": 134.97},
+                           {"productId": 6, "name": "Kafka: The Definitive Guide", "unitPrice": 42.50, "quantity": 1,
+                            "lineTotal": 42.50}
+                         ]}
+                        """);
+        Order placed = theOnlyOrder();
+        assertThat(placed.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("http://localhost/orders/" + placed.getId());
+        // The reservation is labeled with the order's id, and asks for exactly the cart's quantities
+        verify(stockReservations).reserve(placed.getId(), List.of(
+                new StockReservationRequest.Item(5L, 3), new StockReservationRequest.Item(6L, 1)));
+    }
+
+    @Test
+    void anEmptyCartIsRejected() {
+        cartContains();
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Your cart is empty");
+
+        assertThat(orders.count()).isZero();
+        verifyNoInteractions(stockReservations);
+    }
+
+    // A definite "no" from catalog: it reserved nothing. The draft was saved (it needed an id for the reservation),
+    // and is deleted again: no order is left behind
+    @Test
+    void notEnoughStockLeavesNoOrderBehind() {
+        cartContains(SPRING_IN_ACTION);
+        doThrow(new NotEnoughStockException(List.of(new NotEnoughStockException.Shortage(5L, 3, 1))))
+                .when(stockReservations).reserve(anyLong(), any());
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().isLenientlyEqualTo("""
+                        {"detail": "Some products are not available in the requested quantity",
+                         "shortages": [{"productId": 5, "requested": 3, "available": 1}]}
+                        """);
+
+        verify(stockReservations).reserve(anyLong(), any());
+        assertThat(orders.count()).isZero();
+    }
+
+    // No clear answer from catalog: it may have reserved the stock. The draft stays as the trace of an unfinished
+    // checkout, but the customer does not see it
+    @Test
+    void whenCatalogDoesNotAnswerTheDraftStays() {
+        cartContains(SPRING_IN_ACTION);
+        doThrow(new CatalogUnavailableException(new ResourceAccessException("I/O error: Read timed out")))
+                .when(stockReservations).reserve(anyLong(), any());
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("Checkout is temporarily unavailable, please try again later");
+
+        assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
+        assertThat(mvc.get().uri("/orders").with(user("alice-id", "customer")))
+                .bodyJson().extractingPath("$.content").asArray().isEmpty();
+    }
+
+    // The first step fails: nothing was saved, nothing reserved
+    @Test
+    void whenCartDoesNotAnswerNothingHappens() {
+        when(customerCart.getContents())
+                .thenThrow(new CartUnavailableException(new ResourceAccessException("I/O error: Connection refused")));
+
+        assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+
+        assertThat(orders.count()).isZero();
+        verifyNoInteractions(stockReservations);
+    }
+
+    @Test
+    void onlyCustomersCanCheckOut() {
+        assertThat(mvc.post().uri("/orders")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.post().uri("/orders").with(user("bob-id", "admin"))).hasStatus(HttpStatus.FORBIDDEN);
+
+        verifyNoInteractions(customerCart);
+    }
+
+    private void cartContains(CartLine... lines) {
+        when(customerCart.getContents()).thenReturn(new CartContents(List.of(lines)));
+    }
+
+    private MvcTestResult checkout() {
+        return mvc.post().uri("/orders").with(user("alice-id", "customer")).exchange();
+    }
+
+    private Order theOnlyOrder() {
+        List<Order> all = orders.findAll();
+        assertThat(all).hasSize(1);
+        assertThat(all.getFirst().getCustomerId()).isEqualTo("alice-id");
+        return all.getFirst();
+    }
+}

@@ -3,9 +3,11 @@ package com.shop.catalog.product;
 import com.shop.catalog.category.Category;
 import com.shop.catalog.category.CategoryRepository;
 import com.shop.catalog.error.BadRequestException;
+import com.shop.catalog.error.ConflictException;
 import com.shop.catalog.error.NotFoundException;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -69,10 +71,18 @@ public class ProductService {
         return ProductResponse.from(product);
     }
 
+    // Like a category with products: the foreign key from stock_reservation decides, not a check before the DELETE
     @Transactional
     @CacheEvict(cacheNames = PRODUCTS, key = "#id")
     public void delete(Long id) {
-        productRepository.delete(findProduct(id));
+        Product product = findProduct(id);
+        try {
+            productRepository.delete(product);
+            // Send the DELETE now instead of at commit, so a foreign key error is thrown here, inside the try
+            productRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("Product " + id + " has stock reservations");
+        }
     }
 
     private Product findProduct(Long id) {
