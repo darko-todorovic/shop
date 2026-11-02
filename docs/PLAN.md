@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 7.1
+**Current step:** 7.2
 
 ---
 
@@ -517,12 +517,12 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 7: Kafka
 
-- [ ] **7.1 Kafka and Kafka UI in Docker**
-  Build: Kafka in KRaft mode (no ZooKeeper) and Kafka UI in compose; shared Kafka settings in `config-repo`.
+- [x] **7.1 Kafka and Kafka UI in Docker**
+  Build: Kafka in KRaft mode (no ZooKeeper) and Kafka UI in compose; practice with Kafka's command-line tools.
   Learn: broker, topic, partition, offset, consumer group, retention, listeners (Docker vs host).
 
 - [ ] **7.2 Publishing OrderPlaced**
-  Build: `KafkaTemplate`, JSON serialization, key = `orderId`, the topic created through a `NewTopic` bean.
+  Build: `KafkaTemplate`, JSON serialization, key = `orderId`, the topic created through a `NewTopic` bean; shared Kafka settings in `config-repo`.
   Learn: how a producer works, keys and ordering, acknowledgements.
 
 - [ ] **7.3 Consuming OrderPlaced in cart**
