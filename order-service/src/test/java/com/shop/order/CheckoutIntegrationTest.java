@@ -8,8 +8,11 @@ import com.shop.order.catalog.CatalogUnavailableException;
 import com.shop.order.catalog.NotEnoughStockException;
 import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
+import com.shop.order.event.OrderEvents;
+import com.shop.order.event.OrderPlaced;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,7 +37,8 @@ import static org.mockito.Mockito.when;
 
 // Checkout's coordination: for each way it can go, which answer the customer gets and what stays in the database.
 // The real controller, service and Postgres; only cart and catalog are replaced, by Mockito mocks of their adapters
-// (CustomerCart, StockReservations), so every answer, failures included, comes on demand.
+// (CustomerCart, StockReservations), so every answer, failures included, comes on demand. Kafka's adapter
+// (OrderEvents) is a mock too: the tests check WHETHER an event is published and what is in it.
 // The real HTTP calls to both services come in 6.7, with WireMock
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,6 +59,9 @@ class CheckoutIntegrationTest {
 
     @MockitoBean
     StockReservations stockReservations;
+
+    @MockitoBean
+    OrderEvents orderEvents;
 
     @BeforeEach
     void setUp() {
@@ -85,6 +92,13 @@ class CheckoutIntegrationTest {
         // The reservation is labeled with the order's id, and asks for exactly the cart's quantities
         verify(stockReservations).reserve(placed.getId(), List.of(
                 new StockReservationRequest.Item(5L, 3), new StockReservationRequest.Item(6L, 1)));
+        // One OrderPlaced: which order, whose, and which products in which quantities
+        ArgumentCaptor<OrderPlaced> event = ArgumentCaptor.forClass(OrderPlaced.class);
+        verify(orderEvents).publish(event.capture());
+        assertThat(event.getValue().orderId()).isEqualTo(placed.getId());
+        assertThat(event.getValue().customerId()).isEqualTo("alice-id");
+        assertThat(event.getValue().items()).containsExactly(new OrderPlaced.Item(5L, 3), new OrderPlaced.Item(6L, 1));
+        assertThat(event.getValue().eventId()).isNotNull();
     }
 
     @Test
@@ -96,7 +110,7 @@ class CheckoutIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Your cart is empty");
 
         assertThat(orders.count()).isZero();
-        verifyNoInteractions(stockReservations);
+        verifyNoInteractions(stockReservations, orderEvents);
     }
 
     // A definite "no" from catalog: it reserved nothing. The draft was saved (it needed an id for the reservation),
@@ -116,6 +130,7 @@ class CheckoutIntegrationTest {
 
         verify(stockReservations).reserve(anyLong(), any());
         assertThat(orders.count()).isZero();
+        verifyNoInteractions(orderEvents);
     }
 
     // No clear answer from catalog: it may have reserved the stock. The draft stays as the trace of an unfinished
@@ -134,6 +149,7 @@ class CheckoutIntegrationTest {
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(mvc.get().uri("/orders").with(user("alice-id", "customer")))
                 .bodyJson().extractingPath("$.content").asArray().isEmpty();
+        verifyNoInteractions(orderEvents);
     }
 
     // The first step fails: nothing was saved, nothing reserved
@@ -145,7 +161,7 @@ class CheckoutIntegrationTest {
         assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
 
         assertThat(orders.count()).isZero();
-        verifyNoInteractions(stockReservations);
+        verifyNoInteractions(stockReservations, orderEvents);
     }
 
     @Test

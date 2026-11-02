@@ -5,6 +5,8 @@ import com.shop.order.cart.CustomerCart;
 import com.shop.order.catalog.NotEnoughStockException;
 import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
+import com.shop.order.event.OrderEvents;
+import com.shop.order.event.OrderPlaced;
 import org.springframework.stereotype.Service;
 
 // Checkout: turns the customer's cart into an order whose stock is reserved.
@@ -21,12 +23,14 @@ public class CheckoutService {
     private final CustomerCart customerCart;
     private final StockReservations stockReservations;
     private final OrderRepository orderRepository;
+    private final OrderEvents orderEvents;
 
     public CheckoutService(CustomerCart customerCart, StockReservations stockReservations,
-                           OrderRepository orderRepository) {
+                           OrderRepository orderRepository, OrderEvents orderEvents) {
         this.customerCart = customerCart;
         this.stockReservations = stockReservations;
         this.orderRepository = orderRepository;
+        this.orderEvents = orderEvents;
     }
 
     public OrderResponse checkout(String customerId) {
@@ -65,6 +69,12 @@ public class CheckoutService {
         //    (transaction 3: UPDATE orders SET status = 'PENDING_PAYMENT')
         order.stockReserved();
         orderRepository.save(order);
+
+        // 5. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event in Kafka,
+        //    not an HTTP call to cart: order does not know who listens, and does not wait for them
+        orderEvents.publish(new OrderPlaced(order.getId(), customerId, order.getItems().stream()
+                .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))
+                .toList()));
         return OrderResponse.from(order);
     }
 }
