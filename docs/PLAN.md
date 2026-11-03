@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 7.3
+**Current step:** 7.4
 
 ---
 
@@ -184,7 +184,7 @@ Each service has **its own copy** of the event classes it uses. There is no shar
    2. saves the order as a draft (`NEW`, never shown to the customer), which gives it the id that labels the reservation,
    3. reserves stock in catalog **(sync, client credentials)**: then the order becomes `PENDING_PAYMENT`. Out of stock: the draft is deleted and the answer is 409. No answer from catalog: the draft stays `NEW` (catalog may have reserved), and the answer is 503,
    4. asks payment to create a Stripe Checkout Session **(sync)** and returns `checkoutUrl`,
-   5. publishes `OrderPlaced` **(Kafka)**, and cart clears itself when it receives it.
+   5. publishes `OrderPlaced` **(Kafka)**, and cart removes the ordered products when it receives it.
 5. The customer pays on Stripe's own page with the test card `4242 4242 4242 4242`.
 6. Stripe sends a webhook to payment through the Stripe CLI. Payment checks the signature and publishes `PaymentSucceeded`.
 7. order marks itself `PAID` and publishes `OrderPaid`.
@@ -525,8 +525,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `KafkaTemplate`, JSON serialization, key = `orderId`, the topic created through a `NewTopic` bean; shared Kafka settings in `config-repo`; a Kafka that is down delays checkout by at most 3 s (`max.block.ms`) and never fails it.
   Learn: how a producer works (the request thread vs the sender thread), keys and ordering, acknowledgements.
 
-- [ ] **7.3 Consuming OrderPlaced in cart**
-  Build: `@KafkaListener` with a group id and its own copy of the event record; clears the cart.
+- [x] **7.3 Consuming OrderPlaced in cart**
+  Build: `@KafkaListener` with a group id and its own copy of the event record; removes the ordered products from the cart (whatever was added after checking out stays).
   Learn: consumer groups, committing offsets, why services don't share event classes.
 
 - [ ] **7.4 When consuming fails**
