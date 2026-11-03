@@ -13,8 +13,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Redis is the cart's storage, so without it the answer must be a clean 503, not a 500.
 // CartControllerTest checks the mapping with a mocked exception; this test checks that the REAL exception from the
 // Redis client is one GlobalExceptionHandler knows. No containers: the service is pointed at port 1, where nothing
-// listens, so every Redis connection is refused at once
-@SpringBootTest(properties = "spring.data.redis.port=1")
+// listens, so every Redis connection is refused at once.
+// Kafka is not part of this test: it also points at port 1 (never at your development Kafka from
+// application-dev.properties), and the OrderPlaced listener is not started at all
+@SpringBootTest(properties = {
+        "spring.data.redis.port=1",
+        "spring.kafka.bootstrap-servers=localhost:1",
+        "spring.kafka.listener.auto-startup=false"})
 @AutoConfigureMockMvc
 class RedisDownIntegrationTest {
 

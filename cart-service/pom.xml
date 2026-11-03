@@ -63,6 +63,12 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- Spring for Apache Kafka + the Kafka client library: cart reads order's events (OrderPlaced) from Kafka -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
         <!-- ===== Only for tests (scope test: not inside the jar) ===== -->
         <!-- JUnit, AssertJ, Mockito + MockMvc for calling our controllers in tests -->
         <dependency>
@@ -86,6 +92,12 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Starts a real Kafka in Docker for the tests -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- WireMock plays catalog-service in the tests (version from the root pom.xml) -->
