@@ -1,10 +1,11 @@
 package com.shop.cart.order;
 
 import com.shop.cart.CartService;
-import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -25,22 +26,17 @@ class OrderPlacedListener {
     // "cart-service": every running cart instance joins the same group, so Kafka shares the topic's partitions out
     // among them, and each message is handled by ONE instance. The consumer polls Kafka in a loop on its own thread,
     // and calls this method once per message. Once the method has returned for every message of one poll, Spring
-    // commits the offset: Kafka remembers how far the group has got, so a restarted cart continues from there
+    // commits the offset: Kafka remembers how far the group has got, so a restarted cart continues from there.
+    //
+    // The parameter is the message's value, converted from JSON into cart's OrderPlaced (config/KafkaConfig).
+    // A message that cannot be converted (broken JSON, no value at all) never gets here: it goes to the dead letter
+    // topic. The partition and offset come from the message's headers
     @KafkaListener(topics = "orders.placed", groupId = "cart-service")
-    void onOrderPlaced(ConsumerRecord<String, OrderPlaced> record) {
-        // A ConsumerRecord is the message as Kafka delivers it: where it was (topic, partition, offset), its key,
-        // and its value, already turned from JSON into cart's OrderPlaced (spring.kafka.consumer.* settings)
-        OrderPlaced event = record.value();
-        if (event == null) {
-            // A message with no value at all (for example sent by hand from Kafka UI with an empty value field): the
-            // JSON deserializer turns "no bytes" into null. There is nothing to handle, and trying again cannot change
-            // that, so it is skipped with a warning instead of failing 10 times. Step 7.4 keeps such messages in a
-            // dead letter topic instead of only logging them
-            log.warn("Skipped a message without a value in partition {}, offset {}", record.partition(), record.offset());
-            return;
-        }
+    void onOrderPlaced(OrderPlaced event,
+                       @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
+                       @Header(KafkaHeaders.OFFSET) long offset) {
         log.info("Received OrderPlaced for order {} (customer {}, {} products) from partition {}, offset {}",
-                event.orderId(), event.customerId(), event.items().size(), record.partition(), record.offset());
+                event.orderId(), event.customerId(), event.items().size(), partition, offset);
 
         // Only the ordered products leave the cart. Whatever the customer added after checking out stays in it,
         // which matters when the event arrives late (Kafka or cart was down for a while). Kafka may deliver an event

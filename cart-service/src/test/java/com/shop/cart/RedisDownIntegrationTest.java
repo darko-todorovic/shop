@@ -15,11 +15,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Redis client is one GlobalExceptionHandler knows. No containers: the service is pointed at port 1, where nothing
 // listens, so every Redis connection is refused at once.
 // Kafka is not part of this test: it also points at port 1 (never at your development Kafka from
-// application-dev.properties), and the OrderPlaced listener is not started at all
+// application-dev.properties), the OrderPlaced listener is not started at all, and no topic is created at startup
+// (KafkaAdmin would wait about 40 seconds for a Kafka that is not there)
 @SpringBootTest(properties = {
         "spring.data.redis.port=1",
         "spring.kafka.bootstrap-servers=localhost:1",
-        "spring.kafka.listener.auto-startup=false"})
+        "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.auto-create=false"})
 @AutoConfigureMockMvc
 class RedisDownIntegrationTest {
 
