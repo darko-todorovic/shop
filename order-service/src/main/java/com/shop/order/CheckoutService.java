@@ -7,6 +7,7 @@ import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
 import com.shop.order.event.OrderEvents;
 import com.shop.order.event.OrderPlaced;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -40,16 +41,9 @@ public class CheckoutService {
         // 0. Has this checkout attempt been here before? The client sends the same key again when it retries (its
         //    answer got lost, a double click), and the cart may still be full: it is emptied only when cart has
         //    handled OrderPlaced. So without this, every retry would place one more order
-        Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
+        Optional<OrderResponse> earlier = earlierAttempt(customerId, idempotencyKey);
         if (earlier.isPresent()) {
-            Order order = earlier.get();
-            if (order.getStatus() == OrderStatus.NEW) {
-                // Still a draft: the first request is running right now (or it ended with a 503, step 9.3 cleans
-                // that draft up). Starting a second checkout for it could reserve the stock twice
-                throw new CheckoutInProgressException();
-            }
-            // Already placed: the same answer as the first time. Nothing is reserved or published again
-            return OrderResponse.from(order);
+            return earlier.get();
         }
 
         // 1. What to order: the customer's cart, with catalog's current names and prices (customer's own token).
@@ -65,7 +59,15 @@ public class CheckoutService {
         Order order = new Order(customerId, idempotencyKey);
         cart.items().forEach(line ->
                 order.addItem(line.productId(), line.name(), line.unitPrice(), line.quantity()));
-        orderRepository.save(order);
+        try {
+            orderRepository.save(order);
+        } catch (DataIntegrityViolationException e) {
+            // Two requests with the same key at the same moment: both found nothing in step 0, and both got here.
+            // The database's unique constraint (customer_id, idempotency_key) let only the first INSERT through.
+            // So look again: the other request's order is there now, and step 0's rules apply (its draft -> 409).
+            // Still nothing: the INSERT failed for another reason, a bug, which stays a 500
+            return earlierAttempt(customerId, idempotencyKey).orElseThrow(() -> e);
+        }
 
         // 3. Reserve the stock, with order-service's own token. No transaction is open while waiting for catalog
         try {
@@ -94,5 +96,17 @@ public class CheckoutService {
                 .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))
                 .toList()));
         return OrderResponse.from(order);
+    }
+
+    // This customer's earlier checkout with this key: none (empty), still a draft (the first request is running right
+    // now, or it ended with a 503 and step 9.3 cleans that draft up; a second checkout for it could reserve the stock
+    // twice -> CheckoutInProgressException, 409), or already placed (the same answer as the first time: nothing is
+    // reserved or published again)
+    private Optional<OrderResponse> earlierAttempt(String customerId, UUID idempotencyKey) {
+        Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
+        if (earlier.isPresent() && earlier.get().getStatus() == OrderStatus.NEW) {
+            throw new CheckoutInProgressException();
+        }
+        return earlier.map(OrderResponse::from);
     }
 }

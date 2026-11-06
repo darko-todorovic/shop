@@ -26,6 +26,9 @@ import org.springframework.web.client.ResourceAccessException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 
 import static com.shop.order.TestTokens.user;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -207,6 +210,33 @@ class CheckoutIntegrationTest {
                 .isEqualTo("This checkout is still in progress, please wait a moment");
 
         verifyNoInteractions(customerCart, stockReservations, orderEvents);
+    }
+
+    // Two requests with the same key at the very same moment (a double click that reaches two server threads): both
+    // find no order in step 0. The mocked cart makes each request wait until the other one has got there too, so
+    // this happens every time, not only by luck. Then both insert their draft, and the database lets one through.
+    // The slower request gets 409 if the faster one is still a draft, or the same order (201) if it is already
+    // placed: both are right. What matters: one order, reserved once, published once, and no 500
+    @Test
+    void twoRequestsWithTheSameKeyAtOnceGiveOneOrder() {
+        CyclicBarrier bothPastStepZero = new CyclicBarrier(2);
+        when(customerCart.getContents()).thenAnswer(invocation -> {
+            bothPastStepZero.await(5, TimeUnit.SECONDS);
+            return new CartContents(List.of(SPRING_IN_ACTION));
+        });
+        UUID key = UUID.randomUUID();
+
+        // Two threads, like the two Tomcat threads that would serve the two requests
+        CompletableFuture<MvcTestResult> first = CompletableFuture.supplyAsync(() -> checkout(key));
+        CompletableFuture<MvcTestResult> second = CompletableFuture.supplyAsync(() -> checkout(key));
+
+        assertThat(List.of(first.join(), second.join()))
+                .extracting(result -> result.getResponse().getStatus())
+                .contains(201)
+                .allMatch(status -> status == 201 || status == 409);
+        assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        verify(stockReservations, times(1)).reserve(anyLong(), any());
+        verify(orderEvents, times(1)).publish(any());
     }
 
     // A key is unique per customer: carol happening to use alice's key is simply another checkout

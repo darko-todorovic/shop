@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 7.6
+**Current step:** 8.1
 
 ---
 
@@ -537,7 +537,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: Testcontainers Kafka + Awaitility for producer and consumer tests.
   Learn: testing asynchronous code.
 
-- [ ] **7.6 Idempotent checkout**
+- [x] **7.6 Idempotent checkout**
   Build: `POST /orders` takes an `Idempotency-Key` header (a UUID per checkout attempt, stored with the order, unique); the same key again returns the order already placed instead of placing another.
   Learn: why a double-click or a client's retry can place two orders while the cart is emptied asynchronously, idempotency keys (as in Stripe's API).
 
