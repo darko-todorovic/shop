@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 7.5
+**Current step:** 7.6
 
 ---
 
@@ -533,7 +533,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `DefaultErrorHandler` with backoff, a dead letter topic, a "poison pill" (broken message) demo.
   Learn: retryable vs non-retryable errors, dead letter topics.
 
-- [ ] **7.5 Kafka tests**
+- [x] **7.5 Kafka tests**
   Build: Testcontainers Kafka + Awaitility for producer and consumer tests.
   Learn: testing asynchronous code.
 
