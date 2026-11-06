@@ -125,6 +125,13 @@
             <artifactId>testcontainers-kafka</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Awaitility: waits in a test until something that happens on another thread has happened
+             (a message arrived in Kafka), checking again and again, instead of a fixed Thread.sleep -->
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- WireMock plays cart-service in the tests (version from the root pom.xml) -->
         <dependency>
             <groupId>org.wiremock</groupId>

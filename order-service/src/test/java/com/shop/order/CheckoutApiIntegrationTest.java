@@ -3,6 +3,9 @@ package com.shop.order;
 import com.github.tomakehurst.wiremock.client.BasicCredentials;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -11,14 +14,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.json.JsonContent;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
@@ -36,13 +45,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.shop.order.TestTokens.user;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 // Checkout through the whole of order-service as in production: security, controller, CheckoutService, the adapters,
 // both HTTP clients with their interceptors (token relay to cart, order's own token to catalog) and a real Postgres.
 // No mock of our own code. Only the systems AROUND order are fake: three WireMock servers play cart, catalog and
 // Keycloak's token endpoint, answer whatever each test needs (also failures), and record every request they get.
-// So each test checks three things: the answer alice gets, what is left in order's database, and what each of the
-// other services received
+// Kafka is a real one (the test container), and the test reads what order published to it.
+// So each test checks: the answer alice gets, what is left in order's database, what each of the other services
+// received, and (for a placed order) the event in Kafka
 @SpringBootTest(properties = {
         // Short read timeouts, so the "too slow" tests are quick
         "spring.http.serviceclient.cart.read-timeout=500ms",
@@ -76,6 +87,10 @@ class CheckoutApiIntegrationTest {
 
     @Autowired
     OAuth2AuthorizedClientService authorizedClients;
+
+    // Spring Boot's factory for Kafka consumers (key and value as plain text): the test reads orders.placed with it
+    @Autowired
+    ConsumerFactory<String, String> consumerFactory;
 
     @BeforeEach
     void setUp() {
@@ -125,6 +140,18 @@ class CheckoutApiIntegrationTest {
                 .withRequestBody(equalToJson("""
                         {"orderId": %d, "items": [{"productId": 5, "quantity": 3}, {"productId": 6, "quantity": 1}]}
                         """.formatted(placed.getId()))));
+
+        // Kafka: one OrderPlaced in orders.placed, with the order's id as the key, and the JSON that cart reads.
+        // eventId and occurredAt are new in every run, so they are only checked to be there
+        ConsumerRecord<String, String> event = publishedOrderPlaced(placed.getId());
+        assertThat(new JsonContent(event.value())).isLenientlyEqualTo("""
+                {"orderId": %d, "customerId": "alice-id",
+                 "items": [{"productId": 5, "quantity": 3}, {"productId": 6, "quantity": 1}]}
+                """.formatted(placed.getId()));
+        assertThat(new JsonContent(event.value())).extractingPath("$.eventId").isNotNull();
+        assertThat(new JsonContent(event.value())).extractingPath("$.occurredAt").isNotNull();
+        // No Java class name in the headers: other services have their own classes
+        assertThat(event.headers().lastHeader("__TypeId__")).isNull();
     }
 
     @Test
@@ -238,6 +265,26 @@ class CheckoutApiIntegrationTest {
 
     private MvcTestResult checkout() {
         return mvc.post().uri("/orders").with(alice()).exchange();
+    }
+
+    // The OrderPlaced event of this order, read from orders.placed. Sending happens on the producer's own thread
+    // AFTER checkout has answered, so it may not be in Kafka yet: Awaitility polls again and again until it is
+    // there (or fails after 10 seconds). The topic also holds the events of earlier tests, so this one is picked by
+    // its key. A new consumer group with "earliest" reads the topic from its start; Kafka's default, "latest",
+    // would start AFTER the message that is already there and never see it
+    private ConsumerRecord<String, String> publishedOrderPlaced(long orderId) {
+        Properties fromTheStart = new Properties();
+        fromTheStart.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        try (Consumer<String, String> consumer =
+                     consumerFactory.createConsumer("test-" + UUID.randomUUID(), null, null, fromTheStart)) {
+            consumer.subscribe(List.of("orders.placed"));
+            List<ConsumerRecord<String, String>> read = new ArrayList<>();
+            await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+                consumer.poll(Duration.ofMillis(200)).forEach(read::add);
+                assertThat(read).filteredOn(record -> record.key().equals(Long.toString(orderId))).hasSize(1);
+            });
+            return read.stream().filter(record -> record.key().equals(Long.toString(orderId))).findFirst().orElseThrow();
+        }
     }
 
     private Order theOnlyOrder() {
