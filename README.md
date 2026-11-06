@@ -12,7 +12,7 @@ The project is built step by step. The architecture, the decisions and every dev
 ## Infrastructure
 
 ```shell
-docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433, Redis on 6379, Keycloak on 8180)
+docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433, Redis on 6379, Kafka on 9092, Kafka UI on 8090, Keycloak on 8180)
 docker compose -f docker/compose.yml down      # stop, data is kept
 docker compose -f docker/compose.yml down -v   # stop and delete all data
 ```
@@ -43,6 +43,28 @@ a production Redis), `GET <key>`, `TTL <key>` (seconds until the key expires) or
 
 ```shell
 docker exec -it shop-redis redis-cli
+```
+
+## Kafka
+
+Kafka UI: http://localhost:8090 (no login). It shows the topics, their messages and the consumer groups with their lag.
+
+Kafka's command-line tools are inside the container, in `/opt/kafka/bin`. Inside the container `localhost:9092`
+is Kafka itself. In Git Bash, put `MSYS_NO_PATHCONV=1` in front of each command, otherwise Git Bash turns
+`/opt/...` into a Windows path.
+
+```shell
+# Topics: list them, or show one topic's partitions
+docker exec shop-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+docker exec shop-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic <topic>
+
+# Every message of a topic with its partition, offset and key (Ctrl+C stops it)
+docker exec shop-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic <topic> \
+  --from-beginning --formatter-property print.partition=true --formatter-property print.offset=true \
+  --formatter-property print.key=true
+
+# How far a consumer group has read, and its lag (messages it has not read yet)
+docker exec shop-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group <group>
 ```
 
 ## Running a service locally

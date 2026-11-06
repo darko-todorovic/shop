@@ -54,6 +54,73 @@ services:
       timeout: 3s
       retries: 10
 
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: shop-kafka
+    # One Kafka node in KRaft mode (no ZooKeeper). Every KAFKA_* variable becomes a broker setting:
+    # KAFKA_NODE_ID -> node.id. As soon as one is set, the image ignores its own defaults, so all needed ones are here
+    environment:
+      # The cluster's id. It is written into the data folder on the first start and must not change afterwards.
+      # Made with: kafka-storage.sh random-uuid
+      CLUSTER_ID: E7bxNx3RT06wOq_NNZCijA
+      KAFKA_NODE_ID: 1
+      # This one process is both a broker (stores the messages, serves producers and consumers) and a controller
+      # (keeps the cluster's metadata: which topics and partitions exist, which broker leads each partition). The
+      # controller does what ZooKeeper used to do. Production runs them separately: 3 controllers, 3 or more brokers
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093   # the controllers that vote on metadata: only this node
+      # Three listeners (named ports). A client connects to any address it knows, and Kafka answers with the
+      # ADVERTISED address of the listener the client came in on. From then on the client uses that address,
+      # so each listener must advertise an address that works for its clients:
+      #   HOST        our services on your machine  -> localhost:9092 (the only published port)
+      #   DOCKER      other containers (Kafka UI)   -> kafka:29092 (the service name inside the compose network)
+      #   CONTROLLER  the controller's own traffic, not for clients
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT   # no TLS, no login
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER   # where brokers copy partitions from each other (we have only one)
+      KAFKA_LOG_DIRS: /var/lib/kafka/data        # where the messages are stored on disk
+      # Kafka's internal topics want 3 copies on 3 different brokers. With one broker, one copy is all we can have:
+      # __consumer_offsets (how far each consumer group has read), __transaction_state (transactions) and
+      # __share_group_state (share groups, a newer queue-like kind of group). We use only the first one for now
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      # Topics are created on purpose, never because someone mistyped a topic name
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # When the first consumer joins a group, Kafka waits 3 s for more consumers before sharing out the
+      # partitions. That saves work in production, locally it only delays the start
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"                       # HOST listener only
+    volumes:
+      - kafka-data:/var/lib/kafka/data    # topics and messages survive a restart
+    healthcheck:
+      # Healthy when the broker answers a client. The tool starts its own JVM, so one check takes a few seconds
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  kafka-ui:
+    # A web page for looking inside Kafka: topics, partitions, messages, consumer groups and their lag.
+    # kafbat is the maintained fork of the original Kafka UI by provectus, which stopped being developed in 2023
+    image: kafbat/kafka-ui:v1.5.0
+    container_name: shop-kafka-ui
+    environment:
+      KAFKA_CLUSTERS_0_NAME: shop                    # the name shown in the UI
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092 # a container, so it uses Kafka's DOCKER listener
+    # No login: anyone who opens the page can read, send and delete messages. Fine on a development machine only
+    ports:
+      - "8090:8080"                                  # your machine 8090 -> container 8080
+    depends_on:
+      kafka:
+        condition: service_healthy                   # start only when Kafka answers
+
 volumes:
   postgres-data:
   redis-data:
+  kafka-data:

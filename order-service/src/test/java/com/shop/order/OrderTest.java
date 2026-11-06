@@ -3,6 +3,7 @@ package com.shop.order;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,7 +14,7 @@ class OrderTest {
 
     @Test
     void aNewOrderIsADraftWithoutItems() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(order.getItems()).isEmpty();
@@ -22,7 +23,7 @@ class OrderTest {
 
     @Test
     void reservedStockMakesTheDraftWaitForPayment() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
 
         order.stockReserved();
 
@@ -32,7 +33,7 @@ class OrderTest {
     // Only a draft can get its stock reserved. A second call is a bug in checkout: it must not go unnoticed
     @Test
     void onlyADraftCanGetItsStockReserved() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
         order.stockReserved();
 
         assertThatThrownBy(order::stockReserved)
@@ -44,7 +45,7 @@ class OrderTest {
     // that every amount has exactly 2 decimals, like the NUMERIC columns
     @Test
     void theTotalIsTheSumOfAllLines() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
 
         order.addItem(5, "Clean Code", new BigDecimal("39.9"), 2);
         order.addItem(6, "Chess Set", new BigDecimal("59.00"), 1);
@@ -61,7 +62,7 @@ class OrderTest {
     // BigDecimal calculates in decimal, so ten items at 0.10 cost exactly 1.00
     @Test
     void moneyAddsUpExactly() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
 
         order.addItem(5, "Sticker", new BigDecimal("0.10"), 10);
         order.addItem(6, "Pencil", new BigDecimal("0.20"), 1);
@@ -71,7 +72,7 @@ class OrderTest {
 
     @Test
     void aPriceWithMoreThanTwoDecimalsIsRejectedNotRounded() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
 
         assertThatThrownBy(() -> order.addItem(5, "Clean Code", new BigDecimal("39.905"), 1))
                 .isInstanceOf(ArithmeticException.class);
@@ -80,7 +81,7 @@ class OrderTest {
     // The list cannot be changed from outside: adding or removing there would skip addItem() and break the total
     @Test
     void itemsCanOnlyBeChangedThroughTheOrder() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
         order.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
 
         assertThatThrownBy(() -> order.getItems().clear())

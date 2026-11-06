@@ -5,7 +5,13 @@ import com.shop.order.cart.CustomerCart;
 import com.shop.order.catalog.NotEnoughStockException;
 import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
+import com.shop.order.event.OrderEvents;
+import com.shop.order.event.OrderPlaced;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+
+import java.util.Optional;
+import java.util.UUID;
 
 // Checkout: turns the customer's cart into an order whose stock is reserved.
 // It coordinates three things that share NO transaction: cart (HTTP), order's own database, catalog (HTTP).
@@ -21,15 +27,25 @@ public class CheckoutService {
     private final CustomerCart customerCart;
     private final StockReservations stockReservations;
     private final OrderRepository orderRepository;
+    private final OrderEvents orderEvents;
 
     public CheckoutService(CustomerCart customerCart, StockReservations stockReservations,
-                           OrderRepository orderRepository) {
+                           OrderRepository orderRepository, OrderEvents orderEvents) {
         this.customerCart = customerCart;
         this.stockReservations = stockReservations;
         this.orderRepository = orderRepository;
+        this.orderEvents = orderEvents;
     }
 
-    public OrderResponse checkout(String customerId) {
+    public OrderResponse checkout(String customerId, UUID idempotencyKey) {
+        // 0. Has this checkout attempt been here before? The client sends the same key again when it retries (its
+        //    answer got lost, a double click), and the cart may still be full: it is emptied only when cart has
+        //    handled OrderPlaced. So without this, every retry would place one more order
+        Optional<OrderResponse> earlier = earlierAttempt(customerId, idempotencyKey);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+
         // 1. What to order: the customer's cart, with catalog's current names and prices (customer's own token).
         //    cart unavailable -> CartUnavailableException, 503; nothing has happened yet
         CartContents cart = customerCart.getContents();
@@ -40,10 +56,18 @@ public class CheckoutService {
         // 2. A draft (NEW), saved at once (transaction 1: INSERT orders + order_item). From now on the checkout leaves
         //    a trace, and the order has the id that labels its reservation in catalog. The names and prices are
         //    copied: from here on, catalog's changes do not touch this order
-        Order order = new Order(customerId);
+        Order order = new Order(customerId, idempotencyKey);
         cart.items().forEach(line ->
                 order.addItem(line.productId(), line.name(), line.unitPrice(), line.quantity()));
-        orderRepository.save(order);
+        try {
+            orderRepository.save(order);
+        } catch (DataIntegrityViolationException e) {
+            // Two requests with the same key at the same moment: both found nothing in step 0, and both got here.
+            // The database's unique constraint (customer_id, idempotency_key) let only the first INSERT through.
+            // So look again: the other request's order is there now, and step 0's rules apply (its draft -> 409).
+            // Still nothing: the INSERT failed for another reason, a bug, which stays a 500
+            return earlierAttempt(customerId, idempotencyKey).orElseThrow(() -> e);
+        }
 
         // 3. Reserve the stock, with order-service's own token. No transaction is open while waiting for catalog
         try {
@@ -65,6 +89,24 @@ public class CheckoutService {
         //    (transaction 3: UPDATE orders SET status = 'PENDING_PAYMENT')
         order.stockReserved();
         orderRepository.save(order);
+
+        // 5. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event in Kafka,
+        //    not an HTTP call to cart: order does not know who listens, and does not wait for them
+        orderEvents.publish(new OrderPlaced(order.getId(), customerId, order.getItems().stream()
+                .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))
+                .toList()));
         return OrderResponse.from(order);
+    }
+
+    // This customer's earlier checkout with this key: none (empty), still a draft (the first request is running right
+    // now, or it ended with a 503 and step 9.3 cleans that draft up; a second checkout for it could reserve the stock
+    // twice -> CheckoutInProgressException, 409), or already placed (the same answer as the first time: nothing is
+    // reserved or published again)
+    private Optional<OrderResponse> earlierAttempt(String customerId, UUID idempotencyKey) {
+        Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
+        if (earlier.isPresent() && earlier.get().getStatus() == OrderStatus.NEW) {
+            throw new CheckoutInProgressException();
+        }
+        return earlier.map(OrderResponse::from);
     }
 }

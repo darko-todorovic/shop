@@ -95,6 +95,15 @@ public class CartService {
         redis.expire(key, properties.getTimeToLive()); // does nothing if the key is gone
     }
 
+    // Removes these products from the cart, whatever their quantities, and leaves every other product in it.
+    // One HDEL with several fields. A product that is not in the cart (any more) is simply skipped by Redis, so
+    // calling this twice with the same products changes nothing the second time
+    public void removeItems(String customerId, List<Long> productIds) {
+        String key = key(customerId);
+        carts.delete(key, productIds.stream().map(String::valueOf).toArray());
+        redis.expire(key, properties.getTimeToLive()); // does nothing if the key is gone
+    }
+
     public void clear(String customerId) {
         redis.delete(key(customerId)); // DEL
     }

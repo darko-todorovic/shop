@@ -1,6 +1,7 @@
 package com.shop.order;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 // One row of the "orders" table, together with its items: an AGGREGATE. The order is its root, and the only way in.
 // Items are added through addItem(), never on their own (there is no OrderItemRepository), so the order can keep its
@@ -30,6 +32,11 @@ public class Order {
     private Long id;
 
     private String customerId;
+
+    // The client's key for this checkout attempt (Idempotency-Key header): the same key again finds this order
+    // instead of placing another. Unique per customer in the database. Never changes (updatable = false)
+    @Column(updatable = false)
+    private UUID idempotencyKey;
 
     // Stored as the constant's name ("PENDING_PAYMENT"). The default, ORDINAL, would store its position (0, 1, 2),
     // and adding a constant in the middle later would silently change the meaning of every existing row
@@ -53,8 +60,9 @@ public class Order {
     }
 
     // Every order starts as a draft (NEW), without items
-    public Order(String customerId) {
+    public Order(String customerId, UUID idempotencyKey) {
         this.customerId = customerId;
+        this.idempotencyKey = idempotencyKey;
         this.status = OrderStatus.NEW;
         this.total = BigDecimal.ZERO.setScale(2); // 0.00, the same 2 decimals as the column
         // Postgres stores microseconds; without truncating, the value in memory would differ from the stored one
@@ -83,6 +91,10 @@ public class Order {
 
     public String getCustomerId() {
         return customerId;
+    }
+
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public OrderStatus getStatus() {

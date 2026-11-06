@@ -1,5 +1,6 @@
 package com.shop.order.error;
 
+import com.shop.order.CheckoutInProgressException;
 import com.shop.order.EmptyCartException;
 import com.shop.order.OrderNotFoundException;
 import com.shop.order.cart.CartUnavailableException;
@@ -46,6 +47,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EmptyCartException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ProblemDetail handleEmptyCart(EmptyCartException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    // The same Idempotency-Key while the first checkout with it is still running: 409, like Stripe. The client waits
+    // a moment and tries again with the same key, and then gets the placed order
+    @ExceptionHandler(CheckoutInProgressException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail handleCheckoutInProgress(CheckoutInProgressException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
