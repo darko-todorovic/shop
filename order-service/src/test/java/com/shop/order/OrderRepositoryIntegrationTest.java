@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -67,7 +68,7 @@ class OrderRepositoryIntegrationTest {
     }
 
     private static Order aliceOrder() {
-        Order order = new Order("alice-id");
+        Order order = new Order("alice-id", UUID.randomUUID());
         order.addItem(5, "Clean Code", new BigDecimal("39.90"), 2);
         order.addItem(6, "Chess Set", new BigDecimal("59.00"), 1);
         return order;

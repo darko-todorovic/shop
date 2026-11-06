@@ -45,11 +45,25 @@ GET {{order}}/actuator/health
 ### ===== Checkout (step 6.6). Needs cart AND catalog running too =====
 # Fill alice's cart first (cart.http, e.g. "Put product 1 into the cart"). Checkout then:
 #   reads the cart (alice's token) -> saves a draft (NEW) -> reserves the stock in catalog (order-service's own
-#   token) -> the draft becomes PENDING_PAYMENT.
-# The stock stays reserved in catalog's dev data (releasing comes in Phase 9), and the cart is NOT emptied yet:
-# cart empties itself when it hears about the order through Kafka (Phase 7). Every click places another order.
+#   token) -> the draft becomes PENDING_PAYMENT -> publishes OrderPlaced to Kafka, and cart removes the ordered
+#   products a moment later (Phase 7).
+# The stock stays reserved in catalog's dev data (releasing comes in Phase 9).
+# Every checkout attempt sends its own Idempotency-Key (step 7.6): {{$random.uuid}} makes a new one on every click,
+# so every click here is a new attempt, as if alice pressed "Place order" again
 
 ### Place an order from alice's cart -> 201, Location: /orders/{id}, the order with its items (PENDING_PAYMENT)
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: {{$random.uuid}}
+
+### A retry of ONE attempt: a fixed key. The first run places the order (201); every further run answers 201 with
+# the SAME order (same id, same Location), and nothing is reserved or published again. For a new attempt, change
+# the key (for example its last digit)
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: 7f3c2a90-5b1e-4c7d-9a2f-000000000001
+
+### Without the header -> 400 "Required header 'Idempotency-Key' is not present."
 POST {{order}}/orders
 Authorization: Bearer {{$auth.token("customer")}}
 
@@ -58,7 +72,9 @@ Authorization: Bearer {{$auth.token("customer")}}
 # "shortages", and no order is left behind
 POST {{order}}/orders
 Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: {{$random.uuid}}
 
 ### As bob (admin) -> 403: only customers check out
 POST {{order}}/orders
 Authorization: Bearer {{$auth.token("shop-web")}}
+Idempotency-Key: {{$random.uuid}}

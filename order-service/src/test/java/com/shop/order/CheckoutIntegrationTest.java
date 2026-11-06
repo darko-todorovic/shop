@@ -25,11 +25,13 @@ import org.springframework.web.client.ResourceAccessException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import static com.shop.order.TestTokens.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -172,12 +174,78 @@ class CheckoutIntegrationTest {
         verifyNoInteractions(customerCart);
     }
 
+    // A retry of the same checkout attempt (same key), for example after alice's first answer got lost: the order
+    // that was placed comes back, and nothing happens twice. The cart is not even read again, and it still holds
+    // the products here (emptying it is cart's job, after OrderPlaced)
+    @Test
+    void theSameKeyAgainGivesTheSameOrder() {
+        cartContains(SPRING_IN_ACTION);
+        UUID key = UUID.randomUUID();
+
+        MvcTestResult first = checkout(key);
+        MvcTestResult second = checkout(key);
+
+        assertThat(first).hasStatus(HttpStatus.CREATED);
+        assertThat(second).hasStatus(HttpStatus.CREATED);
+        assertThat(second.getResponse().getHeader("Location")).isEqualTo(first.getResponse().getHeader("Location"));
+        assertThat(second).bodyJson().extractingPath("$.id").isEqualTo(theOnlyOrder().getId().intValue());
+        verify(customerCart, times(1)).getContents();
+        verify(stockReservations, times(1)).reserve(anyLong(), any());
+        verify(orderEvents, times(1)).publish(any());
+    }
+
+    // The key of an attempt that is still a draft: its first request is running right now (a double click).
+    // A second checkout for it could reserve the stock twice, so it does not even start
+    @Test
+    void aKeyWhoseCheckoutIsStillADraftIsAConflict() {
+        UUID key = UUID.randomUUID();
+        orders.save(new Order("alice-id", key));
+
+        assertThat(checkout(key))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("This checkout is still in progress, please wait a moment");
+
+        verifyNoInteractions(customerCart, stockReservations, orderEvents);
+    }
+
+    // A key is unique per customer: carol happening to use alice's key is simply another checkout
+    @Test
+    void theSameKeyFromAnotherCustomerIsAnotherCheckout() {
+        cartContains(SPRING_IN_ACTION);
+        UUID key = UUID.randomUUID();
+
+        assertThat(checkout(key)).hasStatus(HttpStatus.CREATED);
+        assertThat(mvc.post().uri("/orders").with(user("carol-id", "customer")).header("Idempotency-Key", key))
+                .hasStatus(HttpStatus.CREATED);
+
+        assertThat(orders.findAll()).extracting(Order::getCustomerId).containsExactlyInAnyOrder("alice-id", "carol-id");
+    }
+
+    // Without a key there would be no protection against a double click, so the header is required
+    @Test
+    void checkoutNeedsAnIdempotencyKey() {
+        assertThat(mvc.post().uri("/orders").with(user("alice-id", "customer")))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.detail").isEqualTo("Required header 'Idempotency-Key' is not present.");
+        assertThat(mvc.post().uri("/orders").with(user("alice-id", "customer")).header("Idempotency-Key", "twice"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(customerCart);
+    }
+
     private void cartContains(CartLine... lines) {
         when(customerCart.getContents()).thenReturn(new CartContents(List.of(lines)));
     }
 
+    // A new checkout attempt: alice's client makes a new key for it
     private MvcTestResult checkout() {
-        return mvc.post().uri("/orders").with(user("alice-id", "customer")).exchange();
+        return checkout(UUID.randomUUID());
+    }
+
+    private MvcTestResult checkout(UUID idempotencyKey) {
+        return mvc.post().uri("/orders").with(user("alice-id", "customer"))
+                .header("Idempotency-Key", idempotencyKey).exchange();
     }
 
     private Order theOnlyOrder() {

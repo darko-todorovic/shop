@@ -9,11 +9,13 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.UUID;
 
 // "My orders" and checkout. Like the cart, the orders are always the caller's own: there is no ?customerId=...
 // parameter. Who the caller is comes from the token (its "sub" claim), which Keycloak signed and nobody can change.
@@ -49,8 +51,11 @@ public class OrderController {
     // 201 Created, the Location header points to the new order, and the body is the order (PENDING_PAYMENT).
     // Errors (GlobalExceptionHandler): empty cart or not enough stock -> 409, cart or catalog unavailable -> 503
     @PostMapping
-    public ResponseEntity<OrderResponse> checkout(@AuthenticationPrincipal Jwt token) {
-        OrderResponse order = checkoutService.checkout(token.getSubject());
+    public ResponseEntity<OrderResponse> checkout(@AuthenticationPrincipal Jwt token,
+                                                  // The client's key for this checkout attempt, the same on every
+                                                  // retry of it. Required: missing, or not a UUID -> 400
+                                                  @RequestHeader("Idempotency-Key") UUID idempotencyKey) {
+        OrderResponse order = checkoutService.checkout(token.getSubject(), idempotencyKey);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(order.id())

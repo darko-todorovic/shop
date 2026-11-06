@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import static com.shop.order.TestTokens.user;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,7 +108,7 @@ class OrderApiIntegrationTest {
     // by its id
     @Test
     void draftsAreNotShown() {
-        Order draft = new Order("alice-id");
+        Order draft = new Order("alice-id", UUID.randomUUID());
         draft.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
         Long draftId = orders.save(draft).getId();
 
@@ -127,7 +128,7 @@ class OrderApiIntegrationTest {
 
     // A placed order: its stock is reserved, so it waits for payment (and is shown)
     private static Order order(String customerId, long productId, String name, String price, int quantity) {
-        Order order = new Order(customerId);
+        Order order = new Order(customerId, UUID.randomUUID());
         order.addItem(productId, name, new BigDecimal(price), quantity);
         order.stockReserved();
         return order;

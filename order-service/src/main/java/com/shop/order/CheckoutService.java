@@ -9,6 +9,9 @@ import com.shop.order.event.OrderEvents;
 import com.shop.order.event.OrderPlaced;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+import java.util.UUID;
+
 // Checkout: turns the customer's cart into an order whose stock is reserved.
 // It coordinates three things that share NO transaction: cart (HTTP), order's own database, catalog (HTTP).
 // So it cannot simply roll everything back; instead every step either works, or leaves a state that is safe and
@@ -33,7 +36,22 @@ public class CheckoutService {
         this.orderEvents = orderEvents;
     }
 
-    public OrderResponse checkout(String customerId) {
+    public OrderResponse checkout(String customerId, UUID idempotencyKey) {
+        // 0. Has this checkout attempt been here before? The client sends the same key again when it retries (its
+        //    answer got lost, a double click), and the cart may still be full: it is emptied only when cart has
+        //    handled OrderPlaced. So without this, every retry would place one more order
+        Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
+        if (earlier.isPresent()) {
+            Order order = earlier.get();
+            if (order.getStatus() == OrderStatus.NEW) {
+                // Still a draft: the first request is running right now (or it ended with a 503, step 9.3 cleans
+                // that draft up). Starting a second checkout for it could reserve the stock twice
+                throw new CheckoutInProgressException();
+            }
+            // Already placed: the same answer as the first time. Nothing is reserved or published again
+            return OrderResponse.from(order);
+        }
+
         // 1. What to order: the customer's cart, with catalog's current names and prices (customer's own token).
         //    cart unavailable -> CartUnavailableException, 503; nothing has happened yet
         CartContents cart = customerCart.getContents();
@@ -44,7 +62,7 @@ public class CheckoutService {
         // 2. A draft (NEW), saved at once (transaction 1: INSERT orders + order_item). From now on the checkout leaves
         //    a trace, and the order has the id that labels its reservation in catalog. The names and prices are
         //    copied: from here on, catalog's changes do not touch this order
-        Order order = new Order(customerId);
+        Order order = new Order(customerId, idempotencyKey);
         cart.items().forEach(line ->
                 order.addItem(line.productId(), line.name(), line.unitPrice(), line.quantity()));
         orderRepository.save(order);

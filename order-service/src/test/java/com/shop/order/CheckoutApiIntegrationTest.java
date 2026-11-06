@@ -263,8 +263,9 @@ class CheckoutApiIntegrationTest {
         return user("alice-id", "customer", "alices-token");
     }
 
+    // A new checkout attempt, with a new key from alice's client
     private MvcTestResult checkout() {
-        return mvc.post().uri("/orders").with(alice()).exchange();
+        return mvc.post().uri("/orders").with(alice()).header("Idempotency-Key", UUID.randomUUID()).exchange();
     }
 
     // The OrderPlaced event of this order, read from orders.placed. Sending happens on the producer's own thread
