@@ -8,12 +8,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
 import org.springframework.kafka.support.converter.StringJacksonJsonMessageConverter;
+import org.springframework.util.backoff.ExponentialBackOff;
 
 // How cart's @KafkaListener methods get their messages, and what happens when handling one fails.
 // Spring Boot plugs both the converter and the error handler below into every @KafkaListener by itself
@@ -42,16 +45,29 @@ public class KafkaConfig {
     }
 
     // When a listener method throws (or its message cannot be converted), this decides what happens.
-    // Some exceptions mean "this message can never work": broken JSON (ConversionException), no value at all
-    // (MethodArgumentNotValidException), a ClassCastException, ... For those the recoverer runs AT ONCE: it sends
-    // the message to the dead letter topic, then the offset is committed and the next message is handled.
-    // Every other exception is retried first (10 tries in a row for now; step 7.4b decides what is worth retrying)
+    // Temporary failures are retried after a pause: the same message may well work a few seconds later. Everything
+    // else can never work, however often it is tried (broken JSON, no value at all, a bug): the recoverer runs AT
+    // ONCE and sends the message to the dead letter topic. Either way the offset is then committed, and the next
+    // message is handled
     @Bean
     DefaultErrorHandler errorHandler(KafkaTemplate<String, String> kafkaTemplate) {
         // The record is sent as it was read: its text value, with Spring Boot's default String serializer
         DeadLetterPublishingRecoverer deadLetters =
                 new DeadLetterPublishingRecoverer(kafkaTemplate, KafkaConfig::deadLetterTopic);
-        return new DefaultErrorHandler(deadLetters);
+
+        // Pauses of 1, 2, 4, 8 and 16 seconds between the tries: 6 tries in about half a minute, then the dead letter
+        // topic. Meanwhile this consumer handles NOTHING else (it waits on its own thread): the messages behind the
+        // failing one in its partition must not overtake it, and with one cart instance all three partitions wait.
+        // The whole series must stay well below max.poll.interval.ms (5 minutes), or Kafka thinks the consumer died
+        ExponentialBackOff pauses = new ExponentialBackOff(1000, 2);
+        pauses.setMaxAttempts(5);
+
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(deadLetters, pauses);
+        // Retry ONLY what is known to be temporary: Redis unreachable, or not answering in time (the same two
+        // exceptions that make cart's API answer 503). Anything else goes to the dead letter topic without a retry
+        errorHandler.defaultFalse();
+        errorHandler.addRetryableExceptions(RedisConnectionFailureException.class, QueryTimeoutException.class);
+        return errorHandler;
     }
 
     // Where a failed message goes: the dead letter topic of the topic it came from. Partition -1 lets Kafka pick one

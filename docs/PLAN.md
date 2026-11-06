@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 7.4
+**Current step:** 7.5
 
 ---
 
@@ -529,7 +529,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `@KafkaListener` with a group id and its own copy of the event record; removes the ordered products from the cart (whatever was added after checking out stays).
   Learn: consumer groups, committing offsets, why services don't share event classes.
 
-- [ ] **7.4 When consuming fails**
+- [x] **7.4 When consuming fails**
   Build: `DefaultErrorHandler` with backoff, a dead letter topic, a "poison pill" (broken message) demo.
   Learn: retryable vs non-retryable errors, dead letter topics.
 
