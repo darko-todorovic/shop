@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 8.2
+**Current step:** 8.3
 
 ---
 
@@ -547,7 +547,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: Stripe test account (test mode or a sandbox), secret key and webhook secret as Windows user environment variables (not in the IntelliJ run configurations: `.run/` is committed), Stripe CLI login.
   Learn: test mode, publishable vs secret keys, keeping secrets out of git.
 
-- [ ] **8.2 payment-service skeleton**
+- [x] **8.2 payment-service skeleton**
   Build: a new module (8084) with Config Server, Eureka and a Flyway `payment` table.
   Learn: (repetition of earlier steps, faster this time).
 
