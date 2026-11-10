@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 8.3
+**Current step:** 8.4
 
 ---
 
@@ -551,7 +551,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a new module (8084) with Config Server, Eureka and a Flyway `payment` table.
   Learn: (repetition of earlier steps, faster this time).
 
-- [ ] **8.3 Creating a Stripe Checkout Session**
+- [x] **8.3 Creating a Stripe Checkout Session**
   Build: `POST /internal/checkout-sessions` (requires `service`) using `stripe-java`: line items, success and cancel URLs, 30-minute expiry, `orderId` in the metadata.
   Learn: Stripe's hosted checkout page, why we never touch card data.
 

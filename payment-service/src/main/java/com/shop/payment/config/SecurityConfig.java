@@ -8,9 +8,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 
 // The same setup as in order-service (copied, like everything services have in common). payment has no endpoint for
-// customers at all: order-service will create payment pages (step 8.3, role "service"), and Stripe will send its
-// webhooks (step 8.5). Until those exist, everything else is closed: an endpoint is opened on purpose, never by
-// forgetting a rule
+// customers at all: order-service creates payment pages (/internal/**, role "service"), and Stripe will send its
+// webhooks (step 8.5). Everything else is closed: an endpoint is opened on purpose, never by forgetting a rule
 @Configuration
 public class SecurityConfig {
 
@@ -25,7 +24,10 @@ public class SecurityConfig {
                         // The other management endpoints, such as POST /actuator/refresh, change how the service
                         // runs: admins only
                         .requestMatchers("/actuator/**").hasRole("admin")
-                        // Nothing else exists yet: denied for everyone, even with a valid token (403)
+                        // Service-to-service endpoints: only a service's own token (client credentials) carries the
+                        // "service" role, never a customer's or an admin's (like catalog's /internal/**)
+                        .requestMatchers("/internal/**").hasRole("service")
+                        // Anything else: denied for everyone, even with a valid token (403)
                         .anyRequest().denyAll())
                 // Accept "Authorization: Bearer <JWT>" and check the token (signature, issuer, expiry)
                 .oauth2ResourceServer(oauth2 -> oauth2
