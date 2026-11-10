@@ -55,6 +55,17 @@ class ProductCatalogTest {
     }
 
     // A 400 from catalog means OUR request was wrong: a bug in cart, so it is not hidden behind our own exceptions
+    // Spring Cloud LoadBalancer's answer when no catalog instance runs at all (the real message is checked in
+    // CatalogNoInstancesIntegrationTest), and any other IllegalStateException, which is a bug and is not hidden
+    @Test
+    void noRunningCatalogMeansItIsUnavailableButOtherIllegalStatesAreBugs() {
+        when(client.getProduct(1L)).thenThrow(new IllegalStateException("No instances available for catalog-service"));
+        assertThatThrownBy(() -> catalog.getProduct(1L)).isInstanceOf(CatalogUnavailableException.class);
+
+        when(client.getProduct(2L)).thenThrow(new IllegalStateException("Something else"));
+        assertThatThrownBy(() -> catalog.getProduct(2L)).isInstanceOf(IllegalStateException.class);
+    }
+
     @Test
     void otherClientErrorsAreNotTranslated() {
         when(client.getProduct(1L)).thenThrow(httpError(HttpStatus.BAD_REQUEST));

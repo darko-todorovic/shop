@@ -40,6 +40,25 @@ class CustomerCartTest {
     }
 
     // For example cart's own 503 when its Redis is down
+    // Spring Cloud LoadBalancer's answer when no cart instance runs at all (the real message is checked in
+    // NoInstancesIntegrationTest)
+    @Test
+    void noRunningCartMeansItIsUnavailable() {
+        when(client.getCart()).thenThrow(new IllegalStateException("No instances available for cart-service"));
+
+        assertThatThrownBy(customerCart::getContents).isInstanceOf(CartUnavailableException.class);
+    }
+
+    // Any other IllegalStateException is a bug (here: BearerTokenRelay's, outside a customer's request), not hidden
+    @Test
+    void anyOtherIllegalStateIsABug() {
+        when(client.getCart()).thenThrow(new IllegalStateException("No customer token to relay"));
+
+        assertThatThrownBy(customerCart::getContents)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("No customer token to relay");
+    }
+
     @Test
     void cartFailingItselfMeansItIsUnavailable() {
         when(client.getCart()).thenThrow(HttpServerErrorException.create(
