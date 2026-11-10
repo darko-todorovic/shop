@@ -49,8 +49,8 @@ import static org.awaitility.Awaitility.await;
 
 // Checkout through the whole of order-service as in production: security, controller, CheckoutService, the adapters,
 // both HTTP clients with their interceptors (token relay to cart, order's own token to catalog) and a real Postgres.
-// No mock of our own code. Only the systems AROUND order are fake: three WireMock servers play cart, catalog and
-// Keycloak's token endpoint, answer whatever each test needs (also failures), and record every request they get.
+// No mock of our own code. Only the systems AROUND order are fake: four WireMock servers play cart, catalog, payment
+// and Keycloak's token endpoint, answer whatever each test needs (also failures), and record every request they get.
 // Kafka is a real one (the test container), and the test reads what order published to it.
 // So each test checks: the answer alice gets, what is left in order's database, what each of the other services
 // received, and (for a placed order) the event in Kafka
@@ -71,11 +71,15 @@ class CheckoutApiIntegrationTest {
     @RegisterExtension
     static WireMockExtension keycloak = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
 
+    @RegisterExtension
+    static WireMockExtension payment = WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
     // Plain addresses instead of lb://cart-service and lb://catalog-service: no Eureka in tests
     @DynamicPropertySource
     static void addresses(DynamicPropertyRegistry registry) {
         registry.add("spring.http.serviceclient.cart.base-url", cart::baseUrl);
         registry.add("spring.http.serviceclient.catalog.base-url", catalog::baseUrl);
+        registry.add("spring.http.serviceclient.payment.base-url", payment::baseUrl);
         registry.add("spring.security.oauth2.client.provider.keycloak.token-uri", () -> keycloak.baseUrl() + "/token");
     }
 
@@ -101,6 +105,10 @@ class CheckoutApiIntegrationTest {
                 {"access_token": "order-service-token", "token_type": "Bearer", "expires_in": 300}
                 """)));
         catalog.stubFor(post("/internal/stock-reservations").willReturn(ok()));
+        payment.stubFor(post("/internal/checkout-sessions").willReturn(okJson("""
+                {"orderId": 0, "sessionId": "cs_test_api",
+                 "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_api"}
+                """)));
     }
 
     @Test
@@ -113,7 +121,7 @@ class CheckoutApiIntegrationTest {
 
         MvcTestResult result = checkout();
 
-        // alice: 201, her order with the names and prices copied from the cart
+        // alice: 201, her order with the names and prices copied from the cart, and where to pay for it
         assertThat(result)
                 .hasStatus(HttpStatus.CREATED)
                 .bodyJson().isLenientlyEqualTo("""
@@ -121,7 +129,8 @@ class CheckoutApiIntegrationTest {
                          "items": [
                            {"productId": 5, "name": "Spring in Action", "unitPrice": 44.99, "quantity": 3},
                            {"productId": 6, "name": "Kafka: The Definitive Guide", "unitPrice": 42.50, "quantity": 1}
-                         ]}
+                         ],
+                         "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_api"}
                         """);
         // order's database: one order, placed
         Order placed = theOnlyOrder();
@@ -140,6 +149,15 @@ class CheckoutApiIntegrationTest {
                 .withRequestBody(equalToJson("""
                         {"orderId": %d, "items": [{"productId": 5, "quantity": 3}, {"productId": 6, "quantity": 1}]}
                         """.formatted(placed.getId()))));
+        // payment: asked with ORDER's token too, for the new order's page, with the lines alice sees on Stripe's page
+        payment.verify(postRequestedFor(urlEqualTo("/internal/checkout-sessions"))
+                .withHeader("Authorization", equalTo("Bearer order-service-token"))
+                .withRequestBody(equalToJson("""
+                        {"orderId": %d,
+                         "items": [{"name": "Spring in Action", "unitPrice": 44.99, "quantity": 3},
+                                   {"name": "Kafka: The Definitive Guide", "unitPrice": 42.50, "quantity": 1}]}
+                        """.formatted(placed.getId()))));
+        assertThat(placed.getPaymentSessionId()).isEqualTo("cs_test_api");
 
         // Kafka: one OrderPlaced in orders.placed, with the order's id as the key, and the JSON that cart reads.
         // eventId and occurredAt are new in every run, so they are only checked to be there
@@ -222,6 +240,24 @@ class CheckoutApiIntegrationTest {
 
         assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
 
+        assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
+    }
+
+    // payment's own 503 (Stripe is down): the stock is already reserved, so the draft stays NEW for the clean-up
+    // (step 9.3), like when catalog does not answer. alice gets 503 and no event is published
+    @Test
+    void paymentUnavailableKeepsTheDraft() {
+        cartContains("""
+                [{"productId": 25, "name": "Chess Set", "unitPrice": 59.00, "quantity": 1, "lineTotal": 59.00}]
+                """);
+        payment.stubFor(post("/internal/checkout-sessions").willReturn(aResponse().withStatus(503)));
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("Checkout is temporarily unavailable, please try again later");
+
+        catalog.verify(1, postRequestedFor(urlEqualTo("/internal/stock-reservations")));
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
     }
 

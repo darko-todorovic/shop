@@ -42,16 +42,19 @@ GET {{order}}/orders
 ### Is order running? Public, no token -> {"status":"UP"}
 GET {{order}}/actuator/health
 
-### ===== Checkout (step 6.6). Needs cart AND catalog running too =====
+### ===== Checkout (step 6.6). Needs cart, catalog AND payment running too =====
 # Fill alice's cart first (cart.http, e.g. "Put product 1 into the cart"). Checkout then:
 #   reads the cart (alice's token) -> saves a draft (NEW) -> reserves the stock in catalog (order-service's own
-#   token) -> the draft becomes PENDING_PAYMENT -> publishes OrderPlaced to Kafka, and cart removes the ordered
-#   products a moment later (Phase 7).
+#   token) -> asks payment for the Stripe payment page (order-service's own token again) -> the draft becomes
+#   PENDING_PAYMENT -> publishes OrderPlaced to Kafka, and cart removes the ordered products a moment later.
+# The answer contains "checkoutUrl": open it and pay with 4242 4242 4242 4242. The order stays PENDING_PAYMENT
+# for now: payment hears from Stripe in step 8.5, and the order becomes PAID in step 9.1.
 # The stock stays reserved in catalog's dev data (releasing comes in Phase 9).
 # Every checkout attempt sends its own Idempotency-Key (step 7.6): {{$random.uuid}} makes a new one on every click,
 # so every click here is a new attempt, as if alice pressed "Place order" again
 
 ### Place an order from alice's cart -> 201, Location: /orders/{id}, the order with its items (PENDING_PAYMENT)
+# and its checkoutUrl
 POST {{order}}/orders
 Authorization: Bearer {{$auth.token("customer")}}
 Idempotency-Key: {{$random.uuid}}

@@ -47,6 +47,11 @@ public class Order {
 
     private Instant createdAt;
 
+    // The payment page from payment-service (Stripe's id for it, and where the customer pays). Empty for a draft
+    private String paymentSessionId;
+
+    private String checkoutUrl;
+
     // One order has many items; OrderItem.order owns the foreign key (mappedBy).
     // cascade ALL: saving or deleting the order does the same to its items.
     // orphanRemoval: an item taken out of this list is deleted from the table, it cannot exist without its order.
@@ -76,12 +81,15 @@ public class Order {
         total = total.add(item.getLineTotal());
     }
 
-    // catalog has reserved the stock: the draft becomes a real order, waiting for its payment.
-    // Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails loudly
-    public void stockReserved() {
+    // catalog has reserved the stock and payment has created the page: the draft becomes a real order, waiting for
+    // its payment there. Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails
+    // loudly
+    public void awaitPayment(String paymentSessionId, String checkoutUrl) {
         if (status != OrderStatus.NEW) {
             throw new IllegalStateException("Order " + id + " is " + status + ", not NEW");
         }
+        this.paymentSessionId = paymentSessionId;
+        this.checkoutUrl = checkoutUrl;
         status = OrderStatus.PENDING_PAYMENT;
     }
 
@@ -107,6 +115,14 @@ public class Order {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getPaymentSessionId() {
+        return paymentSessionId;
+    }
+
+    public String getCheckoutUrl() {
+        return checkoutUrl;
     }
 
     // Read-only for everyone else: changing the list from outside would skip addItem() and leave a wrong total

@@ -7,14 +7,17 @@ import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
 import com.shop.order.event.OrderEvents;
 import com.shop.order.event.OrderPlaced;
+import com.shop.order.payment.CheckoutSession;
+import com.shop.order.payment.CheckoutSessionRequest;
+import com.shop.order.payment.PaymentPages;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 import java.util.UUID;
 
-// Checkout: turns the customer's cart into an order whose stock is reserved.
-// It coordinates three things that share NO transaction: cart (HTTP), order's own database, catalog (HTTP).
+// Checkout: turns the customer's cart into an order whose stock is reserved and whose payment page is ready.
+// It coordinates things that share NO transaction: cart, catalog and payment (HTTP), order's own database, Kafka.
 // So it cannot simply roll everything back; instead every step either works, or leaves a state that is safe and
 // can be found later (see the comments below). A preview of sagas (Phase 9).
 //
@@ -27,13 +30,15 @@ public class CheckoutService {
     private final CustomerCart customerCart;
     private final StockReservations stockReservations;
     private final OrderRepository orderRepository;
+    private final PaymentPages paymentPages;
     private final OrderEvents orderEvents;
 
     public CheckoutService(CustomerCart customerCart, StockReservations stockReservations,
-                           OrderRepository orderRepository, OrderEvents orderEvents) {
+                           OrderRepository orderRepository, PaymentPages paymentPages, OrderEvents orderEvents) {
         this.customerCart = customerCart;
         this.stockReservations = stockReservations;
         this.orderRepository = orderRepository;
+        this.paymentPages = paymentPages;
         this.orderEvents = orderEvents;
     }
 
@@ -85,12 +90,23 @@ public class CheckoutService {
         // held for nobody. The draft is the trace a clean-up job needs (step 9.3): it cancels old drafts, and catalog
         // releases whatever it reserved for them, which makes the 503 true: this checkout did not happen
 
-        // 4. The stock is held: the draft becomes an order, waiting for its payment
-        //    (transaction 3: UPDATE orders SET status = 'PENDING_PAYMENT')
-        order.stockReserved();
+        // 4. The stock is held: the payment page, from payment-service (order-service's own token). payment keeps one
+        //    page per order and asks Stripe for it; the customer sees these lines and this total on Stripe's page
+        CheckoutSession page = paymentPages.open(order.getId(), order.getItems().stream()
+                .map(item -> new CheckoutSessionRequest.Item(item.getProductName(), item.getUnitPrice(),
+                        item.getQuantity()))
+                .toList());
+        // PaymentUnavailableException is NOT caught either, for the same reason as catalog's: the draft stays NEW, with
+        // its stock reserved, and the customer gets 503. payment (or Stripe) may have created the page and only the
+        // answer got lost; the customer never saw it, so it expires unpaid. The clean-up (step 9.3) cancels the draft,
+        // and catalog releases the stock
+
+        // 5. The draft becomes an order, waiting for its payment on that page
+        //    (transaction 3: UPDATE orders SET status = 'PENDING_PAYMENT', payment_session_id, checkout_url)
+        order.awaitPayment(page.sessionId(), page.checkoutUrl());
         orderRepository.save(order);
 
-        // 5. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event in Kafka,
+        // 6. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event in Kafka,
         //    not an HTTP call to cart: order does not know who listens, and does not wait for them
         orderEvents.publish(new OrderPlaced(order.getId(), customerId, order.getItems().stream()
                 .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))

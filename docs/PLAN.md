@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 8.4
+**Current step:** 8.5
 
 ---
 
@@ -555,7 +555,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `POST /internal/checkout-sessions` (requires `service`) using `stripe-java`: line items, success and cancel URLs, 30-minute expiry, `orderId` in the metadata.
   Learn: Stripe's hosted checkout page, why we never touch card data.
 
-- [ ] **8.4 order → payment during checkout**
+- [x] **8.4 order → payment during checkout**
   Build: a `PaymentClient` (client credentials); the order stores the session id and returns `checkoutUrl`; pay with `4242 4242 4242 4242`.
   Learn: chaining sync calls, releasing the reservation if payment is unavailable.
 
