@@ -21,24 +21,28 @@ class OrderTest {
         assertThat(order.getTotal()).isEqualTo(new BigDecimal("0.00"));
     }
 
+    // Stock reserved and a payment page ready: the draft waits for its payment on that page
     @Test
-    void reservedStockMakesTheDraftWaitForPayment() {
+    void aPaymentPageMakesTheDraftWaitForPayment() {
         Order order = new Order("alice-id", UUID.randomUUID());
 
-        order.stockReserved();
+        order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(order.getPaymentSessionId()).isEqualTo("cs_test_a1");
+        assertThat(order.getCheckoutUrl()).isEqualTo("https://checkout.stripe.com/c/pay/cs_test_a1");
     }
 
-    // Only a draft can get its stock reserved. A second call is a bug in checkout: it must not go unnoticed
+    // Only a draft can start waiting for its payment. A second call is a bug in checkout: it must not go unnoticed
     @Test
-    void onlyADraftCanGetItsStockReserved() {
+    void onlyADraftCanStartWaitingForPayment() {
         Order order = new Order("alice-id", UUID.randomUUID());
-        order.stockReserved();
+        order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
 
-        assertThatThrownBy(order::stockReserved)
+        assertThatThrownBy(() -> order.awaitPayment("cs_test_b2", "https://checkout.stripe.com/c/pay/cs_test_b2"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageEndingWith("is PENDING_PAYMENT, not NEW");
+        assertThat(order.getPaymentSessionId()).isEqualTo("cs_test_a1");
     }
 
     // isEqualTo on BigDecimal also compares the scale: 79.8 is NOT equal to 79.80. So these checks also prove

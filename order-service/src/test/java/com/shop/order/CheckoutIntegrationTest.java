@@ -10,6 +10,10 @@ import com.shop.order.catalog.StockReservationRequest;
 import com.shop.order.catalog.StockReservations;
 import com.shop.order.event.OrderEvents;
 import com.shop.order.event.OrderPlaced;
+import com.shop.order.payment.CheckoutSession;
+import com.shop.order.payment.CheckoutSessionRequest;
+import com.shop.order.payment.PaymentPages;
+import com.shop.order.payment.PaymentUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import static com.shop.order.TestTokens.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.doThrow;
@@ -41,10 +46,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 // Checkout's coordination: for each way it can go, which answer the customer gets and what stays in the database.
-// The real controller, service and Postgres; only cart and catalog are replaced, by Mockito mocks of their adapters
-// (CustomerCart, StockReservations), so every answer, failures included, comes on demand. Kafka's adapter
-// (OrderEvents) is a mock too: the tests check WHETHER an event is published and what is in it.
-// The real HTTP calls to both services come in 6.7, with WireMock
+// The real controller, service and Postgres; only cart, catalog and payment are replaced, by Mockito mocks of their
+// adapters (CustomerCart, StockReservations, PaymentPages), so every answer, failures included, comes on demand.
+// Kafka's adapter (OrderEvents) is a mock too: the tests check WHETHER an event is published and what is in it.
+// The real HTTP calls to the services are in CheckoutApiIntegrationTest, with WireMock
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -66,11 +71,20 @@ class CheckoutIntegrationTest {
     StockReservations stockReservations;
 
     @MockitoBean
+    PaymentPages paymentPages;
+
+    @MockitoBean
     OrderEvents orderEvents;
 
     @BeforeEach
     void setUp() {
         orders.deleteAll();
+        // payment answers with a page of its own for every order (the session id is UNIQUE in the orders table)
+        when(paymentPages.open(anyLong(), anyList())).thenAnswer(invocation -> {
+            long orderId = invocation.getArgument(0);
+            return new CheckoutSession(orderId, "cs_test_" + orderId,
+                    "https://checkout.stripe.com/c/pay/cs_test_" + orderId);
+        });
     }
 
     @Test
@@ -97,6 +111,14 @@ class CheckoutIntegrationTest {
         // The reservation is labeled with the order's id, and asks for exactly the cart's quantities
         verify(stockReservations).reserve(placed.getId(), List.of(
                 new StockReservationRequest.Item(5L, 3), new StockReservationRequest.Item(6L, 1)));
+        // The payment page: for this order, with the lines the customer sees on Stripe's page. Its address is in the
+        // answer, and the order keeps the page
+        verify(paymentPages).open(placed.getId(), List.of(
+                new CheckoutSessionRequest.Item("Spring in Action", new BigDecimal("44.99"), 3),
+                new CheckoutSessionRequest.Item("Kafka: The Definitive Guide", new BigDecimal("42.50"), 1)));
+        assertThat(result).bodyJson().extractingPath("$.checkoutUrl")
+                .isEqualTo("https://checkout.stripe.com/c/pay/cs_test_" + placed.getId());
+        assertThat(placed.getPaymentSessionId()).isEqualTo("cs_test_" + placed.getId());
         // One OrderPlaced: which order, whose, and which products in which quantities
         ArgumentCaptor<OrderPlaced> event = ArgumentCaptor.forClass(OrderPlaced.class);
         verify(orderEvents).publish(event.capture());
@@ -115,7 +137,7 @@ class CheckoutIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Your cart is empty");
 
         assertThat(orders.count()).isZero();
-        verifyNoInteractions(stockReservations, orderEvents);
+        verifyNoInteractions(stockReservations, paymentPages, orderEvents);
     }
 
     // A definite "no" from catalog: it reserved nothing. The draft was saved (it needed an id for the reservation),
@@ -135,7 +157,7 @@ class CheckoutIntegrationTest {
 
         verify(stockReservations).reserve(anyLong(), any());
         assertThat(orders.count()).isZero();
-        verifyNoInteractions(orderEvents);
+        verifyNoInteractions(paymentPages, orderEvents);
     }
 
     // No clear answer from catalog: it may have reserved the stock. The draft stays as the trace of an unfinished
@@ -154,6 +176,27 @@ class CheckoutIntegrationTest {
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(mvc.get().uri("/orders").with(user("alice-id", "customer")))
                 .bodyJson().extractingPath("$.content").asArray().isEmpty();
+        verifyNoInteractions(paymentPages, orderEvents);
+    }
+
+    // The stock is reserved, but payment does not answer (or Stripe is down): the same as for catalog. The draft
+    // stays NEW with its reservation, the customer gets 503 and sees no order; the clean-up (step 9.3) cancels the
+    // draft and catalog releases the stock
+    @Test
+    void whenPaymentDoesNotAnswerTheDraftStays() {
+        cartContains(SPRING_IN_ACTION);
+        when(paymentPages.open(anyLong(), anyList()))
+                .thenThrow(new PaymentUnavailableException(new ResourceAccessException("I/O error: Read timed out")));
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("Checkout is temporarily unavailable, please try again later");
+
+        Order draft = theOnlyOrder();
+        assertThat(draft.getStatus()).isEqualTo(OrderStatus.NEW);
+        assertThat(draft.getPaymentSessionId()).isNull();
+        verify(stockReservations).reserve(anyLong(), any());
         verifyNoInteractions(orderEvents);
     }
 
@@ -166,7 +209,7 @@ class CheckoutIntegrationTest {
         assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
 
         assertThat(orders.count()).isZero();
-        verifyNoInteractions(stockReservations, orderEvents);
+        verifyNoInteractions(stockReservations, paymentPages, orderEvents);
     }
 
     @Test
@@ -192,8 +235,12 @@ class CheckoutIntegrationTest {
         assertThat(second).hasStatus(HttpStatus.CREATED);
         assertThat(second.getResponse().getHeader("Location")).isEqualTo(first.getResponse().getHeader("Location"));
         assertThat(second).bodyJson().extractingPath("$.id").isEqualTo(theOnlyOrder().getId().intValue());
+        // The same page to pay on, and payment was not asked again
+        assertThat(second).bodyJson().extractingPath("$.checkoutUrl")
+                .isEqualTo("https://checkout.stripe.com/c/pay/cs_test_" + theOnlyOrder().getId());
         verify(customerCart, times(1)).getContents();
         verify(stockReservations, times(1)).reserve(anyLong(), any());
+        verify(paymentPages, times(1)).open(anyLong(), anyList());
         verify(orderEvents, times(1)).publish(any());
     }
 
@@ -209,7 +256,7 @@ class CheckoutIntegrationTest {
                 .bodyJson().extractingPath("$.detail")
                 .isEqualTo("This checkout is still in progress, please wait a moment");
 
-        verifyNoInteractions(customerCart, stockReservations, orderEvents);
+        verifyNoInteractions(customerCart, stockReservations, paymentPages, orderEvents);
     }
 
     // Two requests with the same key at the very same moment (a double click that reaches two server threads): both
@@ -236,6 +283,7 @@ class CheckoutIntegrationTest {
                 .allMatch(status -> status == 201 || status == 409);
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         verify(stockReservations, times(1)).reserve(anyLong(), any());
+        verify(paymentPages, times(1)).open(anyLong(), anyList());
         verify(orderEvents, times(1)).publish(any());
     }
 

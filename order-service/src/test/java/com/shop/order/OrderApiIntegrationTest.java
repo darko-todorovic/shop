@@ -76,6 +76,7 @@ class OrderApiIntegrationTest {
                 .containsExactly(aliceNewer.getId(), aliceOlder.getId());
     }
 
+    // Waiting for its payment, so it also says where to pay ("pay now")
     @Test
     void oneOrderComesWithItsItems() {
         assertThat(mvc.get().uri("/orders/{id}", aliceOlder.getId()).with(user("alice-id", "customer")))
@@ -84,8 +85,9 @@ class OrderApiIntegrationTest {
                         {"id": %d, "status": "PENDING_PAYMENT", "total": 79.80,
                          "items": [
                            {"productId": 5, "name": "Clean Code", "unitPrice": 39.90, "quantity": 2, "lineTotal": 79.80}
-                         ]}
-                        """.formatted(aliceOlder.getId()));
+                         ],
+                         "checkoutUrl": "%s"}
+                        """.formatted(aliceOlder.getId(), aliceOlder.getCheckoutUrl()));
     }
 
     // carol's order exists, but for alice it is "not found", word for word the same answer as for an id that does
@@ -126,11 +128,12 @@ class OrderApiIntegrationTest {
         assertThat(mvc.get().uri("/orders").with(user("bob-id", "admin"))).hasStatus(HttpStatus.FORBIDDEN);
     }
 
-    // A placed order: its stock is reserved, so it waits for payment (and is shown)
+    // A placed order: its stock is reserved and its payment page ready, so it waits for payment (and is shown)
     private static Order order(String customerId, long productId, String name, String price, int quantity) {
         Order order = new Order(customerId, UUID.randomUUID());
         order.addItem(productId, name, new BigDecimal(price), quantity);
-        order.stockReserved();
+        String sessionId = "cs_test_" + UUID.randomUUID();
+        order.awaitPayment(sessionId, "https://checkout.stripe.com/c/pay/" + sessionId);
         return order;
     }
 }

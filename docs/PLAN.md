@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 8.1
+**Current step:** 9.1
 
 ---
 
@@ -335,7 +335,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | Config Server + Eureka | Ready for running services on different machines later. Introduced **after** cart-service, so you see the problem (copied settings, a hard-coded URL) first |
 | Config Server with a native folder | Simple to start with. It can move to a Git repository later (Phase 13) |
 | `config-repo/` in layers | `application.properties` (all services), `{service}.properties`, and per environment `application-dev` / `{service}-dev`. Addresses and credentials live **only** in the environment files: a service started without a profile fails loudly instead of using a wrong address |
-| Secrets (Stripe keys) in environment variables | Secrets never go into git or `config-repo/` |
+| Secrets (Stripe keys) in environment variables | Secrets never go into git, `config-repo/` or the committed `.run/` files; locally they are Windows user environment variables |
 | `RestClient` + `@HttpExchange` | Modern, declarative HTTP clients. OpenFeign is only in maintenance mode |
 | One Kafka topic per event type | Easy to follow in Kafka UI. No need to branch on the event type when reading |
 | Each service owns its event classes | No coupling through a shared jar. Services agree on the JSON shape, not on Java classes |
@@ -543,27 +543,27 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 8: payment-service and Stripe
 
-- [ ] **8.1 Stripe setup**
-  Build: Stripe test account, secret key and webhook secret as environment variables in the IntelliJ run configuration, Stripe CLI login.
+- [x] **8.1 Stripe setup**
+  Build: Stripe test account (test mode or a sandbox), secret key and webhook secret as Windows user environment variables (not in the IntelliJ run configurations: `.run/` is committed), Stripe CLI login.
   Learn: test mode, publishable vs secret keys, keeping secrets out of git.
 
-- [ ] **8.2 payment-service skeleton**
+- [x] **8.2 payment-service skeleton**
   Build: a new module (8084) with Config Server, Eureka and a Flyway `payment` table.
   Learn: (repetition of earlier steps, faster this time).
 
-- [ ] **8.3 Creating a Stripe Checkout Session**
+- [x] **8.3 Creating a Stripe Checkout Session**
   Build: `POST /internal/checkout-sessions` (requires `service`) using `stripe-java`: line items, success and cancel URLs, 30-minute expiry, `orderId` in the metadata.
   Learn: Stripe's hosted checkout page, why we never touch card data.
 
-- [ ] **8.4 order → payment during checkout**
+- [x] **8.4 order → payment during checkout**
   Build: a `PaymentClient` (client credentials); the order stores the session id and returns `checkoutUrl`; pay with `4242 4242 4242 4242`.
   Learn: chaining sync calls, releasing the reservation if payment is unavailable.
 
-- [ ] **8.5 Stripe webhooks**
+- [x] **8.5 Stripe webhooks**
   Build: `POST /webhooks/stripe` with signature verification; `stripe listen --forward-to localhost:8084/webhooks/stripe`; handle `checkout.session.completed` and `checkout.session.expired`; save Stripe event ids so duplicates are ignored.
   Learn: webhooks, HMAC signatures, Stripe's at-least-once delivery.
 
-- [ ] **8.6 Payment events + tests**
+- [x] **8.6 Payment events + tests**
   Build: publish `PaymentSucceeded` / `PaymentFailed`; tests with signed test payloads and a mocked Stripe API.
   Learn: testing webhook handling.
 

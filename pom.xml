@@ -26,6 +26,9 @@
         <springdoc.version>3.1.1</springdoc.version>
         <!-- Not managed by Spring Boot either. 3.13 is the current stable line (4.0 is still in beta) -->
         <wiremock.version>3.13.2</wiremock.version>
+        <!-- Stripe's official Java library, not managed by Spring Boot either. Each version is tied to one Stripe API
+             version, so an upgrade is a deliberate step, never a side effect -->
+        <stripe.version>34.1.0</stripe.version>
     </properties>
 
     <!-- Each service becomes a module here when we create it -->
@@ -33,6 +36,7 @@
         <module>catalog-service</module>
         <module>cart-service</module>
         <module>order-service</module>
+        <module>payment-service</module>
         <module>config-server</module>
         <module>eureka-server</module>
     </modules>
@@ -59,6 +63,11 @@
                 <groupId>org.wiremock</groupId>
                 <artifactId>wiremock-standalone</artifactId>
                 <version>${wiremock.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.stripe</groupId>
+                <artifactId>stripe-java</artifactId>
+                <version>${stripe.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -1,5 +1,6 @@
 package com.shop.order.catalog;
 
+import com.shop.order.config.LoadBalancerErrors;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -37,6 +38,13 @@ public class StockReservations {
             // ResourceAccessException: no answer at all (not running, connection refused, timeout).
             // HttpServerErrorException: catalog answered 5xx, it failed itself
             throw new CatalogUnavailableException(e);
+        } catch (IllegalStateException e) {
+            // No catalog instance running at all (stopped and signed out of Eureka): unavailable too.
+            // Any other IllegalStateException is a bug and stays a 500
+            if (LoadBalancerErrors.isNoInstanceAvailable(e)) {
+                throw new CatalogUnavailableException(e);
+            }
+            throw e;
         }
         // Any other error is a bug in order, not catalog's state: 400 (our request was wrong) or 401/403 (catalog
         // refused our token). Not caught here, so it ends as a 500

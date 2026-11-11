@@ -6,6 +6,7 @@ import com.shop.order.OrderNotFoundException;
 import com.shop.order.cart.CartUnavailableException;
 import com.shop.order.catalog.CatalogUnavailableException;
 import com.shop.order.catalog.NotEnoughStockException;
+import com.shop.order.payment.PaymentUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
@@ -74,6 +75,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     public ProblemDetail handleCatalogUnavailable(CatalogUnavailableException e) {
         log.warn("catalog-service unavailable: {} (cause: {})",
+                e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Checkout is temporarily unavailable, please try again later");
+    }
+
+    // No payment page (payment-service or Stripe not available): the same answer as for cart and catalog. The
+    // customer does not need to know which part of the shop is missing
+    @ExceptionHandler(PaymentUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail handlePaymentUnavailable(PaymentUnavailableException e) {
+        log.warn("payment-service unavailable: {} (cause: {})",
                 e.getCause().getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Checkout is temporarily unavailable, please try again later");

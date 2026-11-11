@@ -67,6 +67,41 @@ docker exec shop-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-serv
 docker exec shop-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group <group>
 ```
 
+## Stripe (test mode)
+
+payment-service takes payments through Stripe in **test mode**: fake card numbers, no real money. You need:
+
+- A Stripe account. Stay in test mode (or a sandbox); never activate live payments for this project.
+- Two **Windows user environment variables** (Start menu -> "Edit environment variables for your account"),
+  from the SAME test environment:
+  - `STRIPE_SECRET_KEY`: the secret key `sk_test_...` (Dashboard -> Developers -> API keys)
+  - `STRIPE_WEBHOOK_SECRET`: the webhook signing secret `whsec_...` of the Stripe CLI (`stripe listen --print-secret`)
+
+  Programs see them only when started afterwards: restart IntelliJ (completely) after setting them.
+  The keys never go into git: not into `config-repo/`, and not into `.run/*.run.xml` (those files are committed).
+- The Stripe CLI: `winget install Stripe.StripeCli`, then `stripe login` (choose the same environment as the keys).
+  Stripe cannot reach `localhost`, so `stripe listen` receives the webhooks and forwards them to payment-service.
+
+Check that the secret key works (cmd; in PowerShell use `$($env:STRIPE_SECRET_KEY)` instead of `%STRIPE_SECRET_KEY%`):
+
+```shell
+curl.exe https://api.stripe.com/v1/balance -u "%STRIPE_SECRET_KEY%:"
+```
+
+Receive Stripe's webhooks while payment-service runs (in a terminal of its own; it forwards only the two events
+payment handles, and its webhook secret must be the one in `STRIPE_WEBHOOK_SECRET`):
+
+```shell
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:8084/webhooks/stripe
+```
+
+Let a waiting payment page expire at once instead of after 31 minutes: `stripe checkout sessions expire cs_test_...`.
+Send an earlier event again (for example one that arrived while payment-service was not running):
+`stripe events resend evt_...`.
+
+Test cards (any future expiry date, any CVC): `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined,
+`4000 0025 0000 3155` asks for 3-D Secure.
+
 ## Running a service locally
 
 Start in this order:
@@ -89,6 +124,7 @@ java -jar eureka-server/target/eureka-server-0.0.1-SNAPSHOT.jar --spring.profile
 java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8081
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
+java -jar payment-service/target/payment-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8084
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.

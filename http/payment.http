@@ -1,0 +1,68 @@
+# payment-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# payment has no endpoint for customers: these requests play order-service, with its OWN token (client credentials,
+# the "order-service" login: no browser, no user). Needs payment-service running, with STRIPE_SECRET_KEY set.
+#
+# Each order gets at most ONE payment page. Use a new orderId for a new page (there are no real orders behind
+# these: the numbers are only labels). The ids here are high, so they never meet a real order's id
+
+### A payment page for an order -> 200 {orderId, sessionId: "cs_test_...", checkoutUrl: "https://checkout.stripe.com/..."}
+# Open checkoutUrl in the browser: Stripe's page shows these two lines. Pay with 4242 4242 4242 4242. Afterwards the
+# browser goes to localhost:4200, where nothing answers until Phase 12; that is fine. The dashboard (Payments) shows
+# the payment, and the event checkout.session.completed shows "metadata": {"orderId": "900001"}
+POST {{payment}}/internal/checkout-sessions
+Authorization: Bearer {{$auth.token("order-service")}}
+Content-Type: application/json
+
+{
+  "orderId": 900001,
+  "items": [
+    {"name": "Spring in Action", "unitPrice": 44.99, "quantity": 2},
+    {"name": "Kafka: The Definitive Guide", "unitPrice": 42.50, "quantity": 1}
+  ]
+}
+
+### The same order again -> the SAME page (same sessionId), and Stripe is not asked again
+POST {{payment}}/internal/checkout-sessions
+Authorization: Bearer {{$auth.token("order-service")}}
+Content-Type: application/json
+
+{
+  "orderId": 900001,
+  "items": [
+    {"name": "Spring in Action", "unitPrice": 44.99, "quantity": 2},
+    {"name": "Kafka: The Definitive Guide", "unitPrice": 42.50, "quantity": 1}
+  ]
+}
+
+### Invalid -> 400 with every invalid field: no name, more than 2 decimals, quantity 0, no orderId
+POST {{payment}}/internal/checkout-sessions
+Authorization: Bearer {{$auth.token("order-service")}}
+Content-Type: application/json
+
+{
+  "items": [{"name": "", "unitPrice": 44.999, "quantity": 0}]
+}
+
+### As alice (a customer) -> 403: only a service may open payment pages
+POST {{payment}}/internal/checkout-sessions
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "orderId": 900002,
+  "items": [{"name": "Spring in Action", "unitPrice": 44.99, "quantity": 1}]
+}
+
+### A fake "webhook": someone who knows the address claims that order 900001 was paid -> 400 (and payment's log says
+# "Rejected a webhook: No signatures found matching the expected signature for payload"). Real webhooks come from
+# Stripe through "stripe listen" (README, Stripe), signed with the webhook secret, which nobody else knows
+POST {{payment}}/webhooks/stripe
+Stripe-Signature: t=1731150000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+Content-Type: application/json
+
+{"id": "evt_fake", "object": "event", "type": "checkout.session.completed",
+ "data": {"object": {"id": "cs_test_fake", "object": "checkout.session", "payment_status": "paid",
+                     "metadata": {"orderId": "900001"}}}}
+
+### Is payment running? Public, no token -> {"status":"UP"}
+GET {{payment}}/actuator/health

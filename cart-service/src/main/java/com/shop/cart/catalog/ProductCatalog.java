@@ -1,5 +1,6 @@
 package com.shop.cart.catalog;
 
+import com.shop.cart.config.LoadBalancerErrors;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -27,6 +28,13 @@ public class ProductCatalog {
             // ResourceAccessException: no answer at all (not running, connection refused, timeout).
             // HttpServerErrorException: catalog answered 5xx, it failed itself
             throw new CatalogUnavailableException(e);
+        } catch (IllegalStateException e) {
+            // No catalog instance running at all (stopped and signed out of Eureka): unavailable too.
+            // Any other IllegalStateException is a bug and stays a 500
+            if (LoadBalancerErrors.isNoInstanceAvailable(e)) {
+                throw new CatalogUnavailableException(e);
+            }
+            throw e;
         }
         // Any other error, for example 400 (our request to catalog was wrong), is a bug in cart:
         // it is not caught here and ends as a 500
