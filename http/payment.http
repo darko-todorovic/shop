@@ -53,5 +53,16 @@ Content-Type: application/json
   "items": [{"name": "Spring in Action", "unitPrice": 44.99, "quantity": 1}]
 }
 
+### A fake "webhook": someone who knows the address claims that order 900001 was paid -> 400 (and payment's log says
+# "Rejected a webhook: No signatures found matching the expected signature for payload"). Real webhooks come from
+# Stripe through "stripe listen" (README, Stripe), signed with the webhook secret, which nobody else knows
+POST {{payment}}/webhooks/stripe
+Stripe-Signature: t=1731150000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+Content-Type: application/json
+
+{"id": "evt_fake", "object": "event", "type": "checkout.session.completed",
+ "data": {"object": {"id": "cs_test_fake", "object": "checkout.session", "payment_status": "paid",
+                     "metadata": {"orderId": "900001"}}}}
+
 ### Is payment running? Public, no token -> {"status":"UP"}
 GET {{payment}}/actuator/health

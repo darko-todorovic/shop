@@ -12,6 +12,8 @@ import java.time.Duration;
 public record StripeProperties(
         // From the STRIPE_SECRET_KEY environment variable, never from a file in git
         String secretKey,
+        // From STRIPE_WEBHOOK_SECRET, the same way: what Stripe signs its webhooks with
+        String webhookSecret,
         // Stripe's API. Only tests change it, to point the client at WireMock
         @DefaultValue(Stripe.LIVE_API_BASE) String apiBase,
         Duration connectTimeout,
