@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 8.6
+**Current step:** 9.1
 
 ---
 
@@ -563,7 +563,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `POST /webhooks/stripe` with signature verification; `stripe listen --forward-to localhost:8084/webhooks/stripe`; handle `checkout.session.completed` and `checkout.session.expired`; save Stripe event ids so duplicates are ignored.
   Learn: webhooks, HMAC signatures, Stripe's at-least-once delivery.
 
-- [ ] **8.6 Payment events + tests**
+- [x] **8.6 Payment events + tests**
   Build: publish `PaymentSucceeded` / `PaymentFailed`; tests with signed test payloads and a mocked Stripe API.
   Learn: testing webhook handling.
 

@@ -1,5 +1,6 @@
 package com.shop.payment.error;
 
+import com.shop.payment.event.PaymentEventNotPublishedException;
 import com.shop.payment.stripe.StripeUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     public ProblemDetail handleStripeUnavailable(StripeUnavailableException e) {
         log.warn("Stripe unavailable: {}", NestedExceptionUtils.getMostSpecificCause(e).toString());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Payment is temporarily unavailable, please try again later");
+    }
+
+    // Kafka did not confirm a payment event: the webhook was rolled back. 503, and Stripe sends the webhook again
+    @ExceptionHandler(PaymentEventNotPublishedException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ProblemDetail handleEventNotPublished(PaymentEventNotPublishedException e) {
+        log.warn("{}: {}", e.getMessage(), NestedExceptionUtils.getMostSpecificCause(e).toString());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "Payment is temporarily unavailable, please try again later");
     }
