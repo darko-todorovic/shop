@@ -1,5 +1,6 @@
-package com.shop.payment.stripe;
+package com.shop.payment.webhook;
 
+import com.shop.payment.stripe.StripeProperties;
 import com.stripe.StripeClient;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.model.Event;
@@ -21,10 +22,12 @@ public class StripeWebhookController {
 
     private final StripeClient stripe;
     private final String webhookSecret;
+    private final StripeEventHandler handler;
 
-    public StripeWebhookController(StripeClient stripe, StripeProperties properties) {
+    public StripeWebhookController(StripeClient stripe, StripeProperties properties, StripeEventHandler handler) {
         this.stripe = stripe;
         this.webhookSecret = properties.webhookSecret();
+        this.handler = handler;
     }
 
     // The body as a String, exactly as it arrived: the signature is computed over these very bytes. Letting Jackson
@@ -45,9 +48,10 @@ public class StripeWebhookController {
             return ResponseEntity.badRequest().build();
         }
 
-        // For now only logged; handling the events comes in step 8.5b. The payload is not logged: it contains the
-        // customer's email address
+        // The payload is not logged: it contains the customer's email address
         log.info("Stripe event {} ({})", event.getId(), event.getType());
+        // If handling fails (a bug, the database is down), the exception becomes a 500, and Stripe tries again later
+        handler.handle(event);
         // Any 2xx tells Stripe "received". Anything else, or no answer within a few seconds, and Stripe sends the
         // same event again, for up to 3 days
         return ResponseEntity.ok().build();

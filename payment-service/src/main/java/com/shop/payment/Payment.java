@@ -52,6 +52,25 @@ public class Payment {
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
+    // Stripe reports the page paid (checkout.session.completed). Only a waiting payment can get there: called for a
+    // payment that already ended, it is a bug, and it fails loudly
+    public void succeeded() {
+        requirePending();
+        status = PaymentStatus.SUCCEEDED;
+    }
+
+    // Stripe reports the page expired unpaid (checkout.session.expired)
+    public void failed() {
+        requirePending();
+        status = PaymentStatus.FAILED;
+    }
+
+    private void requirePending() {
+        if (status != PaymentStatus.PENDING) {
+            throw new IllegalStateException("Payment " + id + " is " + status + ", not PENDING");
+        }
+    }
+
     public Long getId() {
         return id;
     }

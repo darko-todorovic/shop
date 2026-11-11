@@ -88,6 +88,17 @@ Check that the secret key works (cmd; in PowerShell use `$($env:STRIPE_SECRET_KE
 curl.exe https://api.stripe.com/v1/balance -u "%STRIPE_SECRET_KEY%:"
 ```
 
+Receive Stripe's webhooks while payment-service runs (in a terminal of its own; it forwards only the two events
+payment handles, and its webhook secret must be the one in `STRIPE_WEBHOOK_SECRET`):
+
+```shell
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:8084/webhooks/stripe
+```
+
+Let a waiting payment page expire at once instead of after 31 minutes: `stripe checkout sessions expire cs_test_...`.
+Send an earlier event again (for example one that arrived while payment-service was not running):
+`stripe events resend evt_...`.
+
 Test cards (any future expiry date, any CVC): `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined,
 `4000 0025 0000 3155` asks for 3-D Secure.
 
