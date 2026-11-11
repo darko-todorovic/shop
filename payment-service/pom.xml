@@ -15,7 +15,6 @@
     <name>payment-service</name>
     <description>Payments through Stripe</description>
 
-    <!-- Kafka comes with the payment events (step 8.6) -->
     <dependencies>
         <!-- Config Server client: at startup, loads this service's settings from config-server (spring.config.import) -->
         <dependency>
@@ -56,6 +55,12 @@
         <dependency>
             <groupId>com.stripe</groupId>
             <artifactId>stripe-java</artifactId>
+        </dependency>
+
+        <!-- Spring for Apache Kafka + the Kafka client library: payment publishes PaymentSucceeded / PaymentFailed -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
         <!-- Spring Data JPA + Hibernate: work with tables through Java classes -->
@@ -104,6 +109,12 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Starts a real Kafka in Docker for the tests -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- WireMock plays Stripe's API in the tests (version from the root pom.xml) -->

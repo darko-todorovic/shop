@@ -3,6 +3,7 @@ package com.shop.payment;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 // Beans that exist only in tests. The same Postgres container as in order-service's tests (copied, like the rest)
@@ -16,5 +17,14 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer("postgres:18");
+    }
+
+    // A real Kafka in Docker, the same image as in docker/compose.yml. @ServiceConnection replaces
+    // spring.kafka.bootstrap-servers (localhost:9092 from config-repo/application-dev.properties) with this
+    // container's address, so tests never create topics or send messages in your development Kafka
+    @Bean
+    @ServiceConnection
+    KafkaContainer kafka() {
+        return new KafkaContainer("apache/kafka:4.3.2");
     }
 }
