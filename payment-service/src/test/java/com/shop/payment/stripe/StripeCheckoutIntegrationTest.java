@@ -42,7 +42,10 @@ class StripeCheckoutIntegrationTest {
     static void stripeIsWireMock(DynamicPropertyRegistry registry) {
         registry.add("stripe.api-base", stripe::baseUrl);
         registry.add("stripe.secret-key", () -> "sk_test_fake-key");
-        registry.add("stripe.read-timeout", () -> "500ms"); // short, so the "too slow" test is quick
+        // Shorter than config-repo's 5 s, so the "too slow" test is quick. Not much shorter: the first request
+        // through stripe-java in a fresh JVM is slow (it loads its classes and its JSON library), and in a full build,
+        // with the machine busy, 500 ms was not enough for it
+        registry.add("stripe.read-timeout", () -> "2s");
     }
 
     private static final List<LineItem> TWO_BOOKS = List.of(
@@ -93,12 +96,12 @@ class StripeCheckoutIntegrationTest {
         assertThatThrownBy(() -> checkout.createPage(41, TWO_BOOKS)).isInstanceOf(StripeUnavailableException.class);
     }
 
-    // Our read timeout (500 ms here, 5 s in config-repo) instead of stripe-java's own 80 seconds
+    // Our read timeout (2 s here, 5 s in config-repo) instead of stripe-java's own 80 seconds
     @Test
     void stripeTooSlowMeansItIsUnavailable() {
         stripe.stubFor(post("/v1/checkout/sessions").willReturn(okJson("""
                 {"id": "cs_test_late", "object": "checkout.session"}
-                """).withFixedDelay(2000)));
+                """).withFixedDelay(4000)));
 
         assertThatThrownBy(() -> checkout.createPage(41, TWO_BOOKS)).isInstanceOf(StripeUnavailableException.class);
     }

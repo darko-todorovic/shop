@@ -52,7 +52,10 @@ class CheckoutSessionApiIntegrationTest {
     static void stripeIsWireMock(DynamicPropertyRegistry registry) {
         registry.add("stripe.api-base", stripe::baseUrl);
         registry.add("stripe.secret-key", () -> "sk_test_fake-key");
-        registry.add("stripe.read-timeout", () -> "500ms");
+        // Shorter than config-repo's 5 s, so the "too slow" test is quick. Not much shorter: the first request
+        // through stripe-java in a fresh JVM is slow (it loads its classes and its JSON library), and in a full build,
+        // with the machine busy, 500 ms was not enough for it
+        registry.add("stripe.read-timeout", () -> "2s");
     }
 
     private static final AtomicLong NEXT_ORDER_ID = new AtomicLong(500);
@@ -133,7 +136,7 @@ class CheckoutSessionApiIntegrationTest {
     @Test
     void stripeUnavailableIsA503AndSavesNothing() {
         long orderId = NEXT_ORDER_ID.getAndIncrement();
-        stripe.stubFor(post("/v1/checkout/sessions").willReturn(okJson("{}").withFixedDelay(2000)));
+        stripe.stubFor(post("/v1/checkout/sessions").willReturn(okJson("{}").withFixedDelay(4000)));
 
         assertThat(open(twoBooks(orderId)))
                 .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
