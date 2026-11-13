@@ -4,6 +4,8 @@ import com.shop.catalog.error.BadRequestException;
 import com.shop.catalog.product.Product;
 import com.shop.catalog.product.ProductRepository;
 import com.shop.catalog.product.StockChangedEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class StockReservationService {
+
+    private static final Logger log = LoggerFactory.getLogger(StockReservationService.class);
 
     private final StockReservationRepository reservationRepository;
     private final ProductRepository productRepository;
@@ -72,6 +76,51 @@ public class StockReservationService {
             throw new OutOfStockException(orderId, shortages);
         }
         return ReservationResponse.from(orderId, reserved);
+    }
+
+    // The order was paid (OrderPaid, step 9.2): its reservations become final. The stock was subtracted when it was
+    // reserved, so nothing else changes. All rows of an order move together, as they were created together.
+    // Kafka may deliver OrderPaid again: rows that are already CONFIRMED have seen it, and nothing happens
+    @Transactional
+    public void confirm(long orderId) {
+        List<StockReservation> reservations = reservationRepository.findByOrderIdOrderById(orderId);
+        if (reservations.isEmpty()) {
+            // Checkout reserves before the payment page exists, so a paid order always has reservations
+            throw new IllegalStateException("Order " + orderId + " was paid, but has no stock reservations");
+        }
+        if (allAre(reservations, ReservationStatus.CONFIRMED)) {
+            log.info("Stock of order {} is already confirmed: OrderPaid was delivered again, nothing to do", orderId);
+            return;
+        }
+        reservations.forEach(StockReservation::confirm); // RELEASED: IllegalStateException
+        log.info("Stock of order {} confirmed ({} products)", orderId, reservations.size());
+    }
+
+    // The order was cancelled (OrderCancelled, step 9.2): every reserved piece goes back to its product, and the
+    // products' cached copies are evicted after the commit (they show the old stock)
+    @Transactional
+    public void release(long orderId) {
+        List<StockReservation> reservations = reservationRepository.findByOrderIdOrderById(orderId);
+        if (reservations.isEmpty()) {
+            // Not an error: an order can be cancelled before anything was reserved for it (a draft whose reservation
+            // failed, cleaned up in step 9.3)
+            log.info("Order {} was cancelled without stock reservations: nothing to release", orderId);
+            return;
+        }
+        if (allAre(reservations, ReservationStatus.RELEASED)) {
+            log.info("Stock of order {} is already released: OrderCancelled was delivered again, nothing to do",
+                    orderId);
+            return;
+        }
+        for (StockReservation reservation : reservations) {
+            reservation.release(); // CONFIRMED: IllegalStateException
+            events.publishEvent(new StockChangedEvent(reservation.getProductId()));
+        }
+        log.info("Stock of order {} released ({} products)", orderId, reservations.size());
+    }
+
+    private static boolean allAre(List<StockReservation> reservations, ReservationStatus status) {
+        return reservations.stream().allMatch(reservation -> reservation.getStatus() == status);
     }
 
     // order-service sends one line per product (a cart has one line per product). The same product twice is a bug

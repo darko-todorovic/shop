@@ -77,6 +77,11 @@ public class Product {
         stock -= quantity;
     }
 
+    // Gives back the stock of a released reservation (its order was cancelled, step 9.2)
+    public void addStock(int quantity) {
+        stock += quantity;
+    }
+
     public Long getId() {
         return id;
     }
