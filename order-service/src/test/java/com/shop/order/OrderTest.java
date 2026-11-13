@@ -41,8 +41,77 @@ class OrderTest {
 
         assertThatThrownBy(() -> order.awaitPayment("cs_test_b2", "https://checkout.stripe.com/c/pay/cs_test_b2"))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageEndingWith("is PENDING_PAYMENT, not NEW");
+                .hasMessageEndingWith("cannot go from PENDING_PAYMENT to PENDING_PAYMENT");
         assertThat(order.getPaymentSessionId()).isEqualTo("cs_test_a1");
+    }
+
+    @Test
+    void aSuccessfulPaymentMakesTheOrderPaid() {
+        Order order = waitingForPayment();
+
+        order.markPaid();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    void aFailedPaymentCancelsTheOrder() {
+        Order order = waitingForPayment();
+
+        order.cancel();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    // A draft whose payment page expired (the customer never got it), or that nobody finished (step 9.3)
+    @Test
+    void aDraftCanBeCancelled() {
+        Order order = new Order("alice-id", UUID.randomUUID());
+
+        order.cancel();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    // A draft has no payment page, so nobody can have paid for it
+    @Test
+    void aDraftCannotBePaid() {
+        Order order = new Order("alice-id", UUID.randomUUID());
+
+        assertThatThrownBy(order::markPaid)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageEndingWith("cannot go from NEW to PAID");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
+    }
+
+    // Money taken for an order that no longer exists (its stock may already be sold to someone else): a refund
+    // case for a person, never something to paper over
+    @Test
+    void aCancelledOrderCannotBePaid() {
+        Order order = waitingForPayment();
+        order.cancel();
+
+        assertThatThrownBy(order::markPaid)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageEndingWith("cannot go from CANCELLED to PAID");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+    }
+
+    @Test
+    void aPaidOrderCannotBeCancelled() {
+        Order order = waitingForPayment();
+        order.markPaid();
+
+        assertThatThrownBy(order::cancel)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageEndingWith("cannot go from PAID to CANCELLED");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    private static Order waitingForPayment() {
+        Order order = new Order("alice-id", UUID.randomUUID());
+        order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
+        return order;
     }
 
     // isEqualTo on BigDecimal also compares the scale: 79.8 is NOT equal to 79.80. So these checks also prove

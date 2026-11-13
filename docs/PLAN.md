@@ -196,11 +196,13 @@ Each service has **its own copy** of the event classes it uses. There is no shar
 
 ```
 NEW ──stock reserved──► PENDING_PAYMENT ──PaymentSucceeded──► PAID
-                               │
-                               └──────PaymentFailed────────► CANCELLED
+ │                             │
+ │                             └──────PaymentFailed────────► CANCELLED
+ └──PaymentFailed, or abandoned (9.3)────────────────────────► CANCELLED
 ```
 
 `NEW` is a draft during checkout: saved, but its stock is not reserved yet. Customers never see it.
+`PAID` and `CANCELLED` are final. Any other change (paid after cancelled, cancelled after paid, …) is refused.
 
 ### Stock reservation status (in catalog)
 

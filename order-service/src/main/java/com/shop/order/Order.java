@@ -82,15 +82,32 @@ public class Order {
     }
 
     // catalog has reserved the stock and payment has created the page: the draft becomes a real order, waiting for
-    // its payment there. Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails
-    // loudly
+    // its payment there
     public void awaitPayment(String paymentSessionId, String checkoutUrl) {
-        if (status != OrderStatus.NEW) {
-            throw new IllegalStateException("Order " + id + " is " + status + ", not NEW");
-        }
+        moveTo(OrderStatus.PENDING_PAYMENT);
         this.paymentSessionId = paymentSessionId;
         this.checkoutUrl = checkoutUrl;
-        status = OrderStatus.PENDING_PAYMENT;
+    }
+
+    // Stripe has confirmed the payment (payment-service's PaymentSucceeded event)
+    public void markPaid() {
+        moveTo(OrderStatus.PAID);
+    }
+
+    // The order will never be paid: its payment page expired (PaymentFailed), or it is a draft nobody finished
+    // (step 9.3). Its reserved stock is then released in catalog (step 9.2)
+    public void cancel() {
+        moveTo(OrderStatus.CANCELLED);
+    }
+
+    // Every change of status goes through here, so OrderStatus.canMoveTo is the one place that decides. A change it
+    // does not allow fails loudly and changes nothing: called by checkout it is a bug; caused by an event it means
+    // the event does not fit the order (paid after it was cancelled?), and someone has to look at it
+    private void moveTo(OrderStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new IllegalStateException("Order " + id + " cannot go from " + status + " to " + next);
+        }
+        status = next;
     }
 
     public Long getId() {
