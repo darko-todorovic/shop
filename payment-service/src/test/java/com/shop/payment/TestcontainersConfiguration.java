@@ -16,7 +16,10 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer("postgres:18");
+        // --no-sync: when Postgres creates its empty database, it skips forcing every file onto the disk.
+        // Test data is thrown away anyway, and on this machine Docker's disk sometimes stalls exactly there,
+        // so the container did not get ready in time (step 9.4)
+        return new PostgreSQLContainer("postgres:18").withEnv("POSTGRES_INITDB_ARGS", "--no-sync");
     }
 
     // A real Kafka in Docker, the same image as in docker/compose.yml. @ServiceConnection replaces

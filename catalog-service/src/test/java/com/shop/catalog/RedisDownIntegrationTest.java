@@ -45,7 +45,8 @@ class RedisDownIntegrationTest {
         @Bean
         @ServiceConnection
         PostgreSQLContainer postgres() {
-            return new PostgreSQLContainer("postgres:18");
+            // --no-sync: see TestcontainersConfiguration
+            return new PostgreSQLContainer("postgres:18").withEnv("POSTGRES_INITDB_ARGS", "--no-sync");
         }
     }
 
