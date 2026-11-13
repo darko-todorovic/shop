@@ -5,6 +5,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 // Beans that exist only in tests
@@ -31,5 +32,15 @@ public class TestcontainersConfiguration {
         return new GenericContainer<>("redis:8")
                 .withExposedPorts(6379)
                 .waitingFor(Wait.forLogMessage(".*Ready to accept connections.*\\n", 1));
+    }
+
+    // A real Kafka in Docker, the same image as in docker/compose.yml. @ServiceConnection replaces
+    // spring.kafka.bootstrap-servers (localhost:9092 from config-repo/application-dev.properties) with this
+    // container's address, so catalog's tests never read from your development Kafka, where they would take real
+    // events away from the running catalog
+    @Bean
+    @ServiceConnection
+    KafkaContainer kafka() {
+        return new KafkaContainer("apache/kafka:4.3.2");
     }
 }

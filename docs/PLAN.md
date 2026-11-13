@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 9.2
+**Current step:** 9.3
 
 ---
 
@@ -575,7 +575,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: consume payment events → `PAID` or `CANCELLED`; publish `OrderPaid` / `OrderCancelled`.
   Learn: allowed status transitions (a state machine), choreography sagas.
 
-- [ ] **9.2 catalog confirms or releases stock**
+- [x] **9.2 catalog confirms or releases stock**
   Build: consume `OrderPaid` → confirm the reservation; `OrderCancelled` → release it; clear the cache.
   Learn: compensating actions.
 

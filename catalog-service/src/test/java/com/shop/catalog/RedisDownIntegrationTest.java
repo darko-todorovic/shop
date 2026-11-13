@@ -25,8 +25,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 // The cache must never take the service down: with no Redis at all, every request is answered from Postgres.
 // Not @IntegrationTest: this test gets its own Spring context with a Postgres container but NO Redis container,
-// and points the service at port 1, where nothing listens
-@SpringBootTest(properties = "spring.data.redis.port=1")
+// and points the service at port 1, where nothing listens.
+// No Kafka container either (like cart's RedisDownIntegrationTest): Kafka's address is port 1 too, NOT your
+// development Kafka from config-repo, the order-event listener is not started, and no topic is created at startup
+// (KafkaAdmin would wait about 40 seconds for a Kafka that is not there)
+@SpringBootTest(properties = {
+        "spring.data.redis.port=1",
+        "spring.kafka.bootstrap-servers=localhost:1",
+        "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.auto-create=false"})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class) // lets the test read what the application logged
 class RedisDownIntegrationTest {
