@@ -81,12 +81,16 @@
                  so tests started from IntelliJ get the agent too.
                  The quotes are needed because the path can contain spaces (C:\Users\Darko Avantech\...).
                  -Xshare:off switches off Class Data Sharing (a JVM startup optimization) for the test JVM only:
-                 the agent changes the boot class path, and the JVM would print a warning about that -->
+                 the agent changes the boot class path, and the JVM would print a warning about that.
+                 spring.test.context.cache.maxSize: Spring keeps every test context it started (for reuse) until the
+                 test JVM ends, and each one keeps its own containers running: order-service's suite reached about
+                 9 Kafkas and 9 Postgres at once, and Docker became so slow that containers missed their startup
+                 timeouts. With at most 3, the least recently used context is closed, and its containers stop -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>-Xshare:off -javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
+                    <argLine>-Xshare:off -Dspring.test.context.cache.maxSize=3 -javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
                 </configuration>
             </plugin>
         </plugins>
