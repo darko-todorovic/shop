@@ -87,6 +87,7 @@ class PaymentEventsKafkaIntegrationTest {
         assertThat(published).hasSize(1);
         assertThat(new JsonContent(published.getFirst().value())).isLenientlyEqualTo("""
                 {"eventId": "%s", "occurredAt": "2026-11-13T14:05:09Z", "orderId": %d, "customerId": "alice-id",
+                 "customerEmail": "alice@example.com",
                  "items": [{"productId": 5, "productName": "Spring in Action", "unitPrice": 44.99, "quantity": 1}],
                  "total": 44.99}
                 """.formatted(PaymentOutcomes.eventIdFor("order-paid", paymentEventId), order.getId()));
@@ -220,7 +221,7 @@ class PaymentEventsKafkaIntegrationTest {
 
     // A placed order, waiting for its payment
     private static Order waitingForPayment() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         order.addItem(5, "Spring in Action", new BigDecimal("44.99"), 1);
         String sessionId = "cs_test_" + UUID.randomUUID();
         order.awaitPayment(sessionId, "https://checkout.stripe.com/c/pay/" + sessionId);

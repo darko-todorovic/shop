@@ -110,10 +110,10 @@ class OrderApiIntegrationTest {
     // checkout ended with a 503): neither was ever placed, so alice sees neither, in the list or by its id
     @Test
     void ordersThatWereNeverPlacedAreNotShown() {
-        Order draft = new Order("alice-id", UUID.randomUUID());
+        Order draft = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         draft.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
         Long draftId = orders.save(draft).getId();
-        Order abandoned = new Order("alice-id", UUID.randomUUID());
+        Order abandoned = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         abandoned.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
         abandoned.cancel();
         Long abandonedId = orders.save(abandoned).getId();
@@ -148,7 +148,7 @@ class OrderApiIntegrationTest {
 
     // A placed order: its stock is reserved and its payment page ready, so it waits for payment (and is shown)
     private static Order order(String customerId, long productId, String name, String price, int quantity) {
-        Order order = new Order(customerId, UUID.randomUUID());
+        Order order = new Order(customerId, customerId + "@example.com", UUID.randomUUID());
         order.addItem(productId, name, new BigDecimal(price), quantity);
         String sessionId = "cs_test_" + UUID.randomUUID();
         order.awaitPayment(sessionId, "https://checkout.stripe.com/c/pay/" + sessionId);

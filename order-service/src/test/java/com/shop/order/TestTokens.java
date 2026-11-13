@@ -21,11 +21,13 @@ public final class TestTokens {
     }
 
     // The same, with the token's text chosen by the test, to check where order sends it (token relay).
+    // The email claim is made from the id, like Keycloak's real users: alice-id -> alice@example.com
     // Everything goes into ONE .jwt(...) call: each call starts a new token, so a second call would lose the first's
     // claims, and with them the role
     public static JwtRequestPostProcessor user(String id, String role, String tokenValue) {
         return jwt()
                 .jwt(token -> token.tokenValue(tokenValue).subject(id)
+                        .claim("email", id.replace("-id", "") + "@example.com")
                         .claim("realm_access", Map.of("roles", List.of(role))))
                 .authorities(new KeycloakRealmRoleConverter());
     }

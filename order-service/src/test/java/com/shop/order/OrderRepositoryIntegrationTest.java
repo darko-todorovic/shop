@@ -100,7 +100,7 @@ class OrderRepositoryIntegrationTest {
     }
 
     private static Order aliceOrder() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         order.addItem(5, "Clean Code", new BigDecimal("39.90"), 2);
         order.addItem(6, "Chess Set", new BigDecimal("59.00"), 1);
         return order;

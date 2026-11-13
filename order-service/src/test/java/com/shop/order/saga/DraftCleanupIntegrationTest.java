@@ -105,7 +105,7 @@ class DraftCleanupIntegrationTest {
 
     // A draft as checkout saves it in step 2, created this many minutes ago
     private Order draftFromMinutesAgo(int minutes) {
-        Order draft = new Order("alice-id", UUID.randomUUID());
+        Order draft = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         draft.addItem(5, "Spring in Action", new BigDecimal("44.99"), 1);
         Order saved = orderRepository.save(draft);
         jdbc.sql("update orders set created_at = now() - make_interval(mins => ?) where id = ?")

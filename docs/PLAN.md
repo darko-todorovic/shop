@@ -167,7 +167,7 @@ There is one topic per event type. The key is always `orderId`, so all events of
 | Event | Topic | Producer | Consumers | Main content |
 |---|---|---|---|---|
 | OrderPlaced | `orders.placed` | order | cart | orderId, customerId, items |
-| OrderPaid | `orders.paid` | order | catalog, notification | orderId, customerId, customerEmail (added in 9.4), items, total |
+| OrderPaid | `orders.paid` | order | catalog, notification | orderId, customerId, customerEmail, items, total |
 | OrderCancelled | `orders.cancelled` | order | catalog | orderId, reason |
 | PaymentSucceeded | `payments.succeeded` | payment | order | orderId, paymentId, amount |
 | PaymentFailed | `payments.failed` | payment | order | orderId, reason |

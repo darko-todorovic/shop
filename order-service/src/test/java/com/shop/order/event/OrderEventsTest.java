@@ -71,7 +71,7 @@ class OrderEventsTest {
     // publishAndWait (step 9.1c): the caller learns whether Kafka has the event, because it can try again
 
     private static final OrderPaid ORDER_7_PAID = new OrderPaid(UUID.randomUUID(), Instant.parse("2026-11-13T14:05:09Z"),
-            7L, "alice-id", List.of(new OrderPaid.Item(5L, "Clean Code", new BigDecimal("39.90"), 3)),
+            7L, "alice-id", "alice@example.com", List.of(new OrderPaid.Item(5L, "Clean Code", new BigDecimal("39.90"), 3)),
             new BigDecimal("119.70"));
     private static final OrderCancelled ORDER_8_CANCELLED =
             new OrderCancelled(UUID.randomUUID(), Instant.parse("2026-11-13T14:36:00Z"), 8L, "payment-expired");

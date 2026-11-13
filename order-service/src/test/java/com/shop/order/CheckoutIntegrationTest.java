@@ -249,7 +249,7 @@ class CheckoutIntegrationTest {
     @Test
     void aKeyWhoseCheckoutIsStillADraftIsAConflict() {
         UUID key = UUID.randomUUID();
-        orders.save(new Order("alice-id", key));
+        orders.save(new Order("alice-id", "alice@example.com", key));
 
         assertThat(checkout(key))
                 .hasStatus(HttpStatus.CONFLICT)
@@ -264,7 +264,7 @@ class CheckoutIntegrationTest {
     @Test
     void aKeyWhoseCheckoutWasAbandonedIsAConflict() {
         UUID key = UUID.randomUUID();
-        Order abandoned = new Order("alice-id", key);
+        Order abandoned = new Order("alice-id", "alice@example.com", key);
         abandoned.cancel();
         orders.save(abandoned);
 

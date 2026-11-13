@@ -34,6 +34,9 @@ public class Order {
 
     private String customerId;
 
+    // Where the order confirmation goes (V7): copied from the customer's token at checkout. May be empty
+    private String customerEmail;
+
     // The client's key for this checkout attempt (Idempotency-Key header): the same key again finds this order
     // instead of placing another. Unique per customer in the database. Never changes (updatable = false)
     @Column(updatable = false)
@@ -76,8 +79,9 @@ public class Order {
     }
 
     // Every order starts as a draft (NEW), without items
-    public Order(String customerId, UUID idempotencyKey) {
+    public Order(String customerId, String customerEmail, UUID idempotencyKey) {
         this.customerId = customerId;
+        this.customerEmail = customerEmail;
         this.idempotencyKey = idempotencyKey;
         this.status = OrderStatus.NEW;
         this.total = BigDecimal.ZERO.setScale(2); // 0.00, the same 2 decimals as the column
@@ -128,6 +132,10 @@ public class Order {
 
     public String getCustomerId() {
         return customerId;
+    }
+
+    public String getCustomerEmail() {
+        return customerEmail;
     }
 
     public UUID getIdempotencyKey() {

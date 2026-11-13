@@ -14,7 +14,7 @@ class OrderTest {
 
     @Test
     void aNewOrderIsADraftWithoutItems() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(order.getItems()).isEmpty();
@@ -25,7 +25,7 @@ class OrderTest {
     // Stock reserved and a payment page ready: the draft waits for its payment on that page
     @Test
     void aPaymentPageMakesTheDraftWaitForPayment() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
 
@@ -38,7 +38,7 @@ class OrderTest {
     // Only a draft can start waiting for its payment. A second call is a bug in checkout: it must not go unnoticed
     @Test
     void onlyADraftCanStartWaitingForPayment() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
 
         assertThatThrownBy(() -> order.awaitPayment("cs_test_b2", "https://checkout.stripe.com/c/pay/cs_test_b2"))
@@ -68,7 +68,7 @@ class OrderTest {
     // A draft whose payment page expired (the customer never got it), or that nobody finished (step 9.3)
     @Test
     void aDraftCanBeCancelled() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         order.cancel();
 
@@ -79,7 +79,7 @@ class OrderTest {
     // A draft has no payment page, so nobody can have paid for it
     @Test
     void aDraftCannotBePaid() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         assertThatThrownBy(order::markPaid)
                 .isInstanceOf(IllegalStateException.class)
@@ -112,7 +112,7 @@ class OrderTest {
     }
 
     private static Order waitingForPayment() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         order.awaitPayment("cs_test_a1", "https://checkout.stripe.com/c/pay/cs_test_a1");
         return order;
     }
@@ -121,7 +121,7 @@ class OrderTest {
     // that every amount has exactly 2 decimals, like the NUMERIC columns
     @Test
     void theTotalIsTheSumOfAllLines() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         order.addItem(5, "Clean Code", new BigDecimal("39.9"), 2);
         order.addItem(6, "Chess Set", new BigDecimal("59.00"), 1);
@@ -138,7 +138,7 @@ class OrderTest {
     // BigDecimal calculates in decimal, so ten items at 0.10 cost exactly 1.00
     @Test
     void moneyAddsUpExactly() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         order.addItem(5, "Sticker", new BigDecimal("0.10"), 10);
         order.addItem(6, "Pencil", new BigDecimal("0.20"), 1);
@@ -148,7 +148,7 @@ class OrderTest {
 
     @Test
     void aPriceWithMoreThanTwoDecimalsIsRejectedNotRounded() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
 
         assertThatThrownBy(() -> order.addItem(5, "Clean Code", new BigDecimal("39.905"), 1))
                 .isInstanceOf(ArithmeticException.class);
@@ -157,7 +157,7 @@ class OrderTest {
     // The list cannot be changed from outside: adding or removing there would skip addItem() and break the total
     @Test
     void itemsCanOnlyBeChangedThroughTheOrder() {
-        Order order = new Order("alice-id", UUID.randomUUID());
+        Order order = new Order("alice-id", "alice@example.com", UUID.randomUUID());
         order.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
 
         assertThatThrownBy(() -> order.getItems().clear())

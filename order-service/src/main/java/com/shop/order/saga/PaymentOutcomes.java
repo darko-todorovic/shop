@@ -50,7 +50,7 @@ class PaymentOutcomes {
         }
         order.markPaid(); // NEW or CANCELLED: IllegalStateException
         orderEvents.publishAndWait(new OrderPaid(eventIdFor("order-paid", event.eventId()), event.occurredAt(),
-                order.getId(), order.getCustomerId(),
+                order.getId(), order.getCustomerId(), order.getCustomerEmail(),
                 order.getItems().stream()
                         .map(item -> new OrderPaid.Item(item.getProductId(), item.getProductName(),
                                 item.getUnitPrice(), item.getQuantity()))
