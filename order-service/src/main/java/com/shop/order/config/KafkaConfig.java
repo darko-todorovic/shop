@@ -1,5 +1,6 @@
 package com.shop.order.config;
 
+import com.shop.order.event.OrderEventNotPublishedException;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -60,11 +61,14 @@ public class KafkaConfig {
     // the same settings (Kafka's address, acks, ...), only the value written as plain text.
     // defaultCandidate = false: it is injected only where it is asked for by name (below), never where someone just
     // asks for "a KafkaTemplate", and Spring Boot still creates its own KafkaTemplate next to it. As a bean, it is
-    // closed with the application, and its producer with it
+    // closed with the application, and its producer with it.
+    // Its own client id too: a copy of the settings would also copy the name, and Kafka would see two producers
+    // called order-service-producer-1 (their metrics would collide)
     @Bean(defaultCandidate = false)
     KafkaTemplate<String, Object> deadLetterTemplate(ProducerFactory<String, Object> producerFactory) {
-        return new KafkaTemplate<>(producerFactory,
-                Map.of(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class));
+        return new KafkaTemplate<>(producerFactory, Map.of(
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
+                ProducerConfig.CLIENT_ID_CONFIG, "order-service-dead-letters"));
     }
 
     // When a listener method throws (or its message cannot be converted), this decides what happens: a temporary
@@ -81,12 +85,13 @@ public class KafkaConfig {
         pauses.setMaxAttempts(5);
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(deadLetters, pauses);
-        // Retry ONLY what is known to be temporary: the database cannot be reached right now
+        // Retry ONLY what is known to be temporary: the database or Kafka cannot be reached right now
         errorHandler.defaultFalse();
         errorHandler.addRetryableExceptions(
                 CannotCreateTransactionException.class,     // no connection to start the transaction with
                 DataAccessResourceFailureException.class,   // the connection broke off in the middle
-                TransientDataAccessException.class);        // Spring's own "may work if tried again": timeouts, ...
+                TransientDataAccessException.class,         // Spring's own "may work if tried again": timeouts, ...
+                OrderEventNotPublishedException.class);     // Kafka did not confirm OrderPaid / OrderCancelled
         return errorHandler;
     }
 
