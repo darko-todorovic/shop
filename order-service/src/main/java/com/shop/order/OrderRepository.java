@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,4 +28,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // At most one, thanks to the unique constraint. With its items, to answer with the whole order again
     @EntityGraph(attributePaths = "items")
     Optional<Order> findByCustomerIdAndIdempotencyKey(String customerId, UUID idempotencyKey);
+
+    // ... where status = ? and created_at < ? order by created_at limit 100: the oldest drafts first, at most 100 per
+    // run of the clean-up (step 9.3), so one run never loads an unbounded list. The rest wait for the next run.
+    // Served by the partial index idx_orders_new_created_at (V5)
+    List<Order> findTop100ByStatusAndCreatedAtBeforeOrderByCreatedAt(OrderStatus status, Instant createdBefore);
 }

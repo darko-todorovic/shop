@@ -11,7 +11,6 @@ import com.shop.order.event.OrderPaid;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
@@ -31,7 +30,6 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -240,22 +238,8 @@ class PaymentEventsKafkaIntegrationTest {
                 .count();
     }
 
-    // The events order published to this topic for this order. The topic is read from its beginning up to its
-    // current end (as payment's tests do)
     private List<ConsumerRecord<String, String>> publishedFor(Order order, String topic) {
-        try (Consumer<String, String> consumer = consumerFactory.createConsumer("test-" + UUID.randomUUID(), null)) {
-            List<TopicPartition> partitions = consumer.partitionsFor(topic).stream()
-                    .map(partition -> new TopicPartition(topic, partition.partition()))
-                    .toList();
-            consumer.assign(partitions);
-            consumer.seekToBeginning(partitions);
-            Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
-            List<ConsumerRecord<String, String>> read = new ArrayList<>();
-            while (partitions.stream().anyMatch(partition -> consumer.position(partition) < end.get(partition))) {
-                consumer.poll(Duration.ofMillis(200)).forEach(read::add);
-            }
-            return read.stream().filter(record -> record.key().equals(order.getId().toString())).toList();
-        }
+        return PublishedEvents.forOrder(consumerFactory, topic, order.getId());
     }
 
     // The messages with these keys, read from both dead letter topics. A new consumer group with "earliest" reads the
