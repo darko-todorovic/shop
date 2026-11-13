@@ -19,6 +19,7 @@ class OrderTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
         assertThat(order.getItems()).isEmpty();
         assertThat(order.getTotal()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(order.getPlacedAt()).isNull();
     }
 
     // Stock reserved and a payment page ready: the draft waits for its payment on that page
@@ -31,6 +32,7 @@ class OrderTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(order.getPaymentSessionId()).isEqualTo("cs_test_a1");
         assertThat(order.getCheckoutUrl()).isEqualTo("https://checkout.stripe.com/c/pay/cs_test_a1");
+        assertThat(order.getPlacedAt()).isNotNull();
     }
 
     // Only a draft can start waiting for its payment. A second call is a bug in checkout: it must not go unnoticed
@@ -71,6 +73,7 @@ class OrderTest {
         order.cancel();
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getPlacedAt()).isNull(); // it never became an order for its customer
     }
 
     // A draft has no payment page, so nobody can have paid for it

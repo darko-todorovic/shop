@@ -116,12 +116,16 @@ public class CheckoutService {
 
     // This customer's earlier checkout with this key: none (empty), still a draft (the first request is running right
     // now, or it ended with a 503 and step 9.3 cleans that draft up; a second checkout for it could reserve the stock
-    // twice -> CheckoutInProgressException, 409), or already placed (the same answer as the first time: nothing is
-    // reserved or published again)
+    // twice -> CheckoutInProgressException, 409), a draft the clean-up has cancelled (that attempt is over for good;
+    // its key cannot start another one -> CheckoutAbandonedException, 409), or already placed (the same answer as the
+    // first time: nothing is reserved or published again)
     private Optional<OrderResponse> earlierAttempt(String customerId, UUID idempotencyKey) {
         Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
         if (earlier.isPresent() && earlier.get().getStatus() == OrderStatus.NEW) {
             throw new CheckoutInProgressException();
+        }
+        if (earlier.isPresent() && earlier.get().getPlacedAt() == null) {
+            throw new CheckoutAbandonedException();
         }
         return earlier.map(OrderResponse::from);
     }

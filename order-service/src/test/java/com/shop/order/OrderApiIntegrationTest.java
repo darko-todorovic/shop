@@ -106,13 +106,17 @@ class OrderApiIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Order 999999 not found");
     }
 
-    // A checkout that has not got its stock yet (or never will): alice must not see it, neither in the list nor
-    // by its id
+    // A checkout that has not got its stock yet (or never will), and a draft the clean-up cancelled (step 9.3: its
+    // checkout ended with a 503): neither was ever placed, so alice sees neither, in the list or by its id
     @Test
-    void draftsAreNotShown() {
+    void ordersThatWereNeverPlacedAreNotShown() {
         Order draft = new Order("alice-id", UUID.randomUUID());
         draft.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
         Long draftId = orders.save(draft).getId();
+        Order abandoned = new Order("alice-id", UUID.randomUUID());
+        abandoned.addItem(5, "Clean Code", new BigDecimal("39.90"), 1);
+        abandoned.cancel();
+        Long abandonedId = orders.save(abandoned).getId();
 
         assertThat(mvc.get().uri("/orders").with(user("alice-id", "customer")))
                 .bodyJson().extractingPath("$.content[*].id").convertTo(list(Long.class))
@@ -120,6 +124,20 @@ class OrderApiIntegrationTest {
         assertThat(mvc.get().uri("/orders/{id}", draftId).with(user("alice-id", "customer")))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson().extractingPath("$.detail").isEqualTo("Order " + draftId + " not found");
+        assertThat(mvc.get().uri("/orders/{id}", abandonedId).with(user("alice-id", "customer")))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // Cancelled AFTER it was placed (its payment page expired): alice did place it, so she still sees it
+    @Test
+    void anOrderCancelledAfterItWasPlacedIsShown() {
+        Order expired = order("alice-id", 5, "Clean Code", "39.90", 1);
+        expired.cancel();
+        Long expiredId = orders.save(expired).getId();
+
+        assertThat(mvc.get().uri("/orders/{id}", expiredId).with(user("alice-id", "customer")))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.status").isEqualTo("CANCELLED");
     }
 
     @Test

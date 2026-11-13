@@ -48,6 +48,10 @@ public class Order {
 
     private Instant createdAt;
 
+    // When the draft became a real order (awaitPayment). Empty for drafts, also for a draft cancelled before it was
+    // placed: such an order never existed for its customer
+    private Instant placedAt;
+
     // The payment page from payment-service (Stripe's id for it, and where the customer pays). Empty for a draft
     private String paymentSessionId;
 
@@ -94,6 +98,7 @@ public class Order {
         moveTo(OrderStatus.PENDING_PAYMENT);
         this.paymentSessionId = paymentSessionId;
         this.checkoutUrl = checkoutUrl;
+        this.placedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     // Stripe has confirmed the payment (payment-service's PaymentSucceeded event)
@@ -135,6 +140,10 @@ public class Order {
 
     public BigDecimal getTotal() {
         return total;
+    }
+
+    public Instant getPlacedAt() {
+        return placedAt;
     }
 
     public Instant getCreatedAt() {

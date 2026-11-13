@@ -1,5 +1,6 @@
 package com.shop.order.error;
 
+import com.shop.order.CheckoutAbandonedException;
 import com.shop.order.CheckoutInProgressException;
 import com.shop.order.EmptyCartException;
 import com.shop.order.OrderNotFoundException;
@@ -56,6 +57,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CheckoutInProgressException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ProblemDetail handleCheckoutInProgress(CheckoutInProgressException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    // The same Idempotency-Key after that checkout was cancelled as abandoned (step 9.3): waiting will not help, the
+    // client starts a new checkout with a new key
+    @ExceptionHandler(CheckoutAbandonedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ProblemDetail handleCheckoutAbandoned(CheckoutAbandonedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 

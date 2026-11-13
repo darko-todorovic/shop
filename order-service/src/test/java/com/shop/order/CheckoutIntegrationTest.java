@@ -259,6 +259,23 @@ class CheckoutIntegrationTest {
         verifyNoInteractions(customerCart, stockReservations, paymentPages, orderEvents);
     }
 
+    // The key of an attempt whose draft the clean-up has cancelled (step 9.3). Waiting will not help: that attempt is
+    // over, and nothing starts again with its key. The client checks out again with a new key
+    @Test
+    void aKeyWhoseCheckoutWasAbandonedIsAConflict() {
+        UUID key = UUID.randomUUID();
+        Order abandoned = new Order("alice-id", key);
+        abandoned.cancel();
+        orders.save(abandoned);
+
+        assertThat(checkout(key))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("This checkout did not go through and was cancelled, please check out again");
+
+        verifyNoInteractions(customerCart, stockReservations, paymentPages, orderEvents);
+    }
+
     // Two requests with the same key at the very same moment (a double click that reaches two server threads): both
     // find no order in step 0. The mocked cart makes each request wait until the other one has got there too, so
     // this happens every time, not only by luck. Then both insert their draft, and the database lets one through.
