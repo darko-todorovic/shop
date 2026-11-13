@@ -120,6 +120,16 @@ services:
       kafka:
         condition: service_healthy                   # start only when Kafka answers
 
+  mailpit:
+    # A fake mail server for development (step 9.4). It accepts every email sent to it by SMTP, delivers none of
+    # them to a real mailbox, and shows them all on a web page. notification-service sends its emails here
+    image: axllent/mailpit:v1.33.1
+    container_name: shop-mailpit
+    # No volume: the emails live in memory and are gone when the container stops. Fine for looking at them
+    ports:
+      - "1025:1025"                                  # SMTP: where the services send emails (no login, no TLS)
+      - "8025:8025"                                  # the web page with every email: http://localhost:8025
+
 volumes:
   postgres-data:
   redis-data:
