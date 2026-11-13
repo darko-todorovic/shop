@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 9.4
+**Current step:** 9.5
 
 ---
 
@@ -584,7 +584,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a `@Scheduled` job in order cancels drafts (`NEW`) older than 5 minutes and publishes `OrderCancelled`, so catalog releases whatever it may have reserved for them.
   Learn: reconciliation, why a timeout leaves the outcome unknown, compensating instead of retrying when the customer was already told "it did not work".
 
-- [ ] **9.4 notification-service + Mailpit**
+- [x] **9.4 notification-service + Mailpit**
   Build: Mailpit in compose; a new module (8085) with no database that consumes `OrderPaid` and sends an email with Spring Mail.
   Learn: two consumer groups receiving the same event, a service without a database.
 

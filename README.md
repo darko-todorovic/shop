@@ -70,7 +70,8 @@ docker exec shop-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-serve
 ## Mailpit
 
 A fake mail server: it accepts every email the services send (SMTP on `localhost:1025`, no login) and delivers none
-of them. Every email shows up at http://localhost:8025. notification-service sends the "order paid" emails there.
+of them. Every email shows up at http://localhost:8025. notification-service sends the "order paid" emails there
+(to the address in the customer's Keycloak account: alice@example.com).
 The emails are kept in memory only: restarting the container empties the inbox.
 
 ## Stripe (test mode)
@@ -131,6 +132,7 @@ java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.pro
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
 java -jar payment-service/target/payment-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8084
+java -jar notification-service/target/notification-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev  # port 8085
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
