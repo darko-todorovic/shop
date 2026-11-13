@@ -2,13 +2,17 @@ package com.shop.order;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 // The Order aggregate against a real PostgreSQL: the entities match the Flyway tables, and the items travel with
@@ -26,6 +30,9 @@ class OrderRepositoryIntegrationTest {
     // Runs code in a transaction of its own (what @Transactional does for a service method)
     @Autowired
     TransactionTemplate transaction;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @Test
     void savingAnOrderSavesItsItemsToo() {
@@ -65,6 +72,31 @@ class OrderRepositoryIntegrationTest {
                             tuple(5L, "Clean Code", new BigDecimal("39.90"), 2),
                             tuple(6L, "Chess Set", new BigDecimal("59.00"), 1));
         });
+    }
+
+    // The race of step 9.3, in one thread so it happens the same way every time. The clean-up job reads an old draft
+    // (version 0). Before it writes, payment's PaymentFailed cancels the same draft in a transaction of its own and
+    // commits (version 1). Then the clean-up cancels its OLD copy: allowed by the state machine (it still says NEW),
+    // but its "update ... where id = ? and version = 0" finds no row, and its commit fails instead of cancelling (and
+    // publishing OrderCancelled) a second time
+    @Test
+    void aChangeBasedOnAnOldCopyIsRejected() {
+        Long id = orders.save(aliceOrder()).getId();
+        TransactionTemplate paymentFailed = new TransactionTemplate(transactionManager);
+        // REQUIRES_NEW: its own transaction (and database connection), committed while the clean-up's is still open
+        paymentFailed.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(cleanUp -> {
+            Order oldCopy = orders.findById(id).orElseThrow();
+
+            paymentFailed.executeWithoutResult(status -> orders.findById(id).orElseThrow().cancel());
+
+            oldCopy.cancel();
+        })).isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(jdbc.sql("select status, version from orders where id = ?").param(id).query().singleRow())
+                .containsEntry("status", "CANCELLED")
+                .containsEntry("version", 1L); // changed once, by PaymentFailed
     }
 
     private static Order aliceOrder() {

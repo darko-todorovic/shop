@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -51,6 +52,12 @@ public class Order {
     private String paymentSessionId;
 
     private String checkoutUrl;
+
+    // Optimistic locking (V5): an UPDATE based on an old copy of this order fails with
+    // ObjectOptimisticLockingFailureException instead of overwriting a newer change (the clean-up job and the payment
+    // listener both cancelling one draft). Hibernate sets and raises it; our code never touches it
+    @Version
+    private long version;
 
     // One order has many items; OrderItem.order owns the foreign key (mappedBy).
     // cascade ALL: saving or deleting the order does the same to its items.
