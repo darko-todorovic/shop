@@ -1,14 +1,10 @@
 package com.shop.order.config;
 
-import com.shop.order.event.OrderEventNotPublishedException;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.NestedExceptionUtils;
@@ -16,7 +12,6 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
@@ -24,10 +19,9 @@ import org.springframework.kafka.support.converter.StringJacksonJsonMessageConve
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.util.backoff.ExponentialBackOff;
 
-import java.util.Map;
-
 // How order's @KafkaListener methods (saga/PaymentEventsListener) get their messages, and what happens when handling
-// one fails. The same setup as cart's KafkaConfig (step 7.4), with one difference: the dead letters' own template.
+// one fails. The same setup as cart's and catalog's KafkaConfig. Since the outbox (step 10.1), order's producer writes
+// plain text (the events are JSON already, in the outbox), so the dead letters use Spring Boot's own KafkaTemplate too.
 // Spring Boot plugs the converter and the error handler below into every @KafkaListener by itself
 @Configuration(proxyBeanMethods = false)
 public class KafkaConfig {
@@ -55,43 +49,27 @@ public class KafkaConfig {
         return TopicBuilder.name("payments.failed" + DEAD_LETTER_SUFFIX).partitions(1).build();
     }
 
-    // A dead letter must be the original message, byte for byte, so it can be read and sent again later. But order's
-    // own KafkaTemplate writes every value as JSON (for OrderPlaced), and the original is read as text: JSON would
-    // wrap it in quotes, {"orderId":42} would become "{\"orderId\":42}". So dead letters get a template of their own:
-    // the same settings (Kafka's address, acks, ...), only the value written as plain text.
-    // defaultCandidate = false: it is injected only where it is asked for by name (below), never where someone just
-    // asks for "a KafkaTemplate", and Spring Boot still creates its own KafkaTemplate next to it. As a bean, it is
-    // closed with the application, and its producer with it.
-    // Its own client id too: a copy of the settings would also copy the name, and Kafka would see two producers
-    // called order-service-producer-1 (their metrics would collide)
-    @Bean(defaultCandidate = false)
-    KafkaTemplate<String, Object> deadLetterTemplate(ProducerFactory<String, Object> producerFactory) {
-        return new KafkaTemplate<>(producerFactory, Map.of(
-                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
-                ProducerConfig.CLIENT_ID_CONFIG, "order-service-dead-letters"));
-    }
-
     // When a listener method throws (or its message cannot be converted), this decides what happens: a temporary
     // failure is retried after a pause; anything else can never work (broken JSON, an order that does not exist, an
     // event that does not fit the order's status) and goes to the dead letter topic at once. Either way the offset
     // is then committed, and the next message is handled
     @Bean
-    DefaultErrorHandler errorHandler(@Qualifier("deadLetterTemplate") KafkaTemplate<String, Object> deadLetterTemplate) {
+    DefaultErrorHandler errorHandler(KafkaTemplate<String, String> kafkaTemplate) {
         DeadLetterPublishingRecoverer deadLetters =
-                new DeadLetterPublishingRecoverer(deadLetterTemplate, KafkaConfig::deadLetterTopic);
+                new DeadLetterPublishingRecoverer(kafkaTemplate, KafkaConfig::deadLetterTopic);
 
         // Pauses of 1, 2, 4, 8 and 16 seconds: 6 tries in about half a minute, then the dead letter topic (as cart)
         ExponentialBackOff pauses = new ExponentialBackOff(1000, 2);
         pauses.setMaxAttempts(5);
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(deadLetters, pauses);
-        // Retry ONLY what is known to be temporary: the database or Kafka cannot be reached right now
+        // Retry ONLY what is known to be temporary: the database cannot be reached right now. (Kafka is no longer
+        // one of them: the listener only writes order's events into the outbox, in its database transaction)
         errorHandler.defaultFalse();
         errorHandler.addRetryableExceptions(
                 CannotCreateTransactionException.class,     // no connection to start the transaction with
                 DataAccessResourceFailureException.class,   // the connection broke off in the middle
-                TransientDataAccessException.class,         // Spring's own "may work if tried again": timeouts, ...
-                OrderEventNotPublishedException.class);     // Kafka did not confirm OrderPaid / OrderCancelled
+                TransientDataAccessException.class);        // Spring's own "may work if tried again": timeouts, ...
         return errorHandler;
     }
 

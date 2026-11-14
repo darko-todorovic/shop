@@ -71,6 +71,18 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
+        <!-- Resilience4j: retry and circuit breaker around the calls to catalog and payment (step 10.4). The plain
+             library, no Spring starter: the rules are written in our own code (config/Resilience). The version comes
+             from the Spring Cloud BOM in the root pom.xml (Spring Cloud CircuitBreaker manages Resilience4j) -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-retry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-circuitbreaker</artifactId>
+        </dependency>
+
         <!-- Spring Data JPA + Hibernate: work with tables through Java classes -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

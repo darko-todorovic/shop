@@ -1,6 +1,10 @@
 package com.shop.order.catalog;
 
 import com.shop.order.config.LoadBalancerErrors;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.retry.Retry;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -15,13 +19,32 @@ import java.util.List;
 public class StockReservations {
 
     private final CatalogClient client;
+    private final CircuitBreaker circuitBreaker;
+    private final Retry retry;
 
-    public StockReservations(CatalogClient client) {
+    public StockReservations(CatalogClient client, @Qualifier("catalogCircuitBreaker") CircuitBreaker circuitBreaker,
+                             @Qualifier("catalogRetry") Retry retry) {
         this.client = client;
+        this.circuitBreaker = circuitBreaker;
+        this.retry = retry;
     }
 
-    // All or nothing: catalog reserves every item, or none. Sending the same order id again reserves nothing more
+    // All or nothing: catalog reserves every item, or none. Sending the same order id again reserves nothing more, so
+    // a retry is safe (step 10.4). The retry is the OUTER layer: every single try passes the circuit breaker and is
+    // counted there. Once the circuit is open, a try fails at once with CallNotPermittedException, which the retry
+    // does not repeat (it is not CatalogUnavailableException)
     public void reserve(long orderId, List<StockReservationRequest.Item> items) {
+        Runnable oneTry = CircuitBreaker.decorateRunnable(circuitBreaker, () -> reserveOnce(orderId, items));
+        try {
+            Retry.decorateRunnable(retry, oneTry).run();
+        } catch (CallNotPermittedException e) {
+            // The circuit is open: catalog was not even asked. Unavailable, like when it does not answer: 503 at once
+            throw new CatalogUnavailableException(e);
+        }
+    }
+
+    // One call to catalog, and what its answer means for order
+    private void reserveOnce(long orderId, List<StockReservationRequest.Item> items) {
         try {
             client.reserveStock(new StockReservationRequest(orderId, items));
         } catch (HttpClientErrorException.Conflict e) {

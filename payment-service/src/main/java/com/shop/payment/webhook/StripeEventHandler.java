@@ -37,12 +37,9 @@ class StripeEventHandler {
     // ONE transaction for all of it: the payment's new status and the event's id in stripe_event are committed
     // together, or (on any error) neither. So an event is never "handled" without its change, nor changed twice.
     // A payment loaded here is watched by Hibernate: changing its status is enough, the UPDATE comes at the commit.
-    // The payment's own event (PaymentSucceeded, PaymentFailed) is published BEFORE the commit, and Kafka's
-    // confirmation is awaited: if Kafka does not confirm, the exception rolls everything back, Stripe gets a 503 and
-    // sends this event again later. The opposite order of failures remains: Kafka confirmed, then the commit fails.
-    // Then our event is out but the change is not saved; Stripe sends its event again, and ours is published a
-    // second time, with the same eventId. Consumers must recognise such a repeat (order: a PAID order stays PAID).
-    // The transactional outbox (step 10.2) closes that gap
+    // The payment's own event (PaymentSucceeded, PaymentFailed) is recorded in the outbox, in this same transaction
+    // (step 10.2): the new status, the Stripe event's id and our event are committed together, or none of them.
+    // Kafka being away does not matter here any more: OutboxRelay sends the event when Kafka is back
     // Two deliveries of the same event at the very same moment: both see no row, and the second INSERT into
     // stripe_event fails on the primary key at its commit, rolling its change back. Its answer is a 500, Stripe sends
     // the event once more, and then it is "already handled"

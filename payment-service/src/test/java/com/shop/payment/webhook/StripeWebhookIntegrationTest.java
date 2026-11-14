@@ -4,6 +4,8 @@ import com.shop.payment.Payment;
 import com.shop.payment.PaymentRepository;
 import com.shop.payment.PaymentStatus;
 import com.shop.payment.TestcontainersConfiguration;
+import com.shop.payment.event.OutboxEvent;
+import com.shop.payment.event.OutboxRepository;
 import com.shop.payment.event.PaymentEvents;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -40,6 +42,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 // POST /webhooks/stripe with webhooks signed the way Stripe signs them: the test computes the signature itself
 // (sign() below), so it also shows exactly how the check works. No token anywhere: Stripe has none.
@@ -83,6 +86,10 @@ class StripeWebhookIntegrationTest {
     // The test Kafka itself, so a test can pause it
     @Autowired
     KafkaContainer kafka;
+
+    // payment's outbox: what the webhook recorded, sent or not
+    @Autowired
+    OutboxRepository outbox;
 
     // ----- The signature -----
 
@@ -175,35 +182,35 @@ class StripeWebhookIntegrationTest {
         assertThat(log).contains("Stripe event " + eventId + " was already handled, ignored");
         assertThat(jdbc.sql("select count(*) from stripe_event where id = ?").param(eventId)
                 .query(Long.class).single()).isEqualTo(1);
-        assertThat(publishedFor(payment, "payments.succeeded")).hasSize(1);
+        assertThat(recordedFor(payment)).hasSize(1);
     }
 
-    // Kafka does not confirm (paused): the whole webhook is rolled back, nothing is saved, and the answer is 503. Stripe
-    // sends the event again later: by then Kafka is back, and the same event is handled normally. The first attempt's
-    // event may still reach Kafka late (the producer keeps trying in the background): it has the same eventId, so the
-    // consumer sees one fact, maybe twice
+    // Kafka does not answer (paused): it does not concern the webhook any more (step 10.2). The payment's status, the
+    // Stripe event's id and our event in the outbox are committed, and Stripe gets its 200. The event waits in the
+    // outbox until Kafka is back, and then the relay sends it. A try that failed while Kafka was paused may still
+    // reach Kafka late (the producer keeps it): then our event is there twice, with the same eventId, at least once
     @Test
-    void whenKafkaDoesNotConfirmStripeHasToSendTheEventAgain() {
+    void whenKafkaIsAwayTheEventWaitsInTheOutbox(CapturedOutput log) {
         Payment payment = aWaitingPayment();
         String eventId = "evt_" + UUID.randomUUID();
         String paid = event(eventId, "checkout.session.completed", payment, "paid");
 
         kafkaPaused(true);
         try {
-            assertThat(deliverSigned(paid)).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(deliverSigned(paid)).hasStatusOk();
+
+            assertThat(statusOf(payment)).isEqualTo(PaymentStatus.SUCCEEDED);
+            // The relay tries, fails, and tries AGAIN: it never gives the event up, and never marks it unconfirmed
+            String notConfirmed = "(payments.succeeded for order " + payment.getOrderId() + ") not confirmed by Kafka";
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(log.getOut().lines()
+                    .filter(line -> line.contains(notConfirmed)).count()).isGreaterThanOrEqualTo(2));
+            assertThat(recordedFor(payment)).singleElement()
+                    .satisfies(event -> assertThat(event.getPublishedAt()).isNull());
         } finally {
             kafkaPaused(false);
         }
-        assertThat(statusOf(payment)).isEqualTo(PaymentStatus.PENDING);
-        assertThat(jdbc.sql("select count(*) from stripe_event where id = ?").param(eventId)
-                .query(Long.class).single()).isZero();
 
-        // Stripe's retry
-        assertThat(deliverSigned(paid)).hasStatusOk();
-
-        assertThat(statusOf(payment)).isEqualTo(PaymentStatus.SUCCEEDED);
         assertThat(publishedFor(payment, "payments.succeeded"))
-                .isNotEmpty()
                 .allSatisfy(record -> assertThat(new JsonContent(record.value())).extractingPath("$.eventId")
                         .isEqualTo(PaymentEvents.eventIdFor(eventId).toString()));
     }
@@ -216,7 +223,7 @@ class StripeWebhookIntegrationTest {
         assertThat(deliverSigned(event("checkout.session.completed", payment, "unpaid"))).hasStatusOk();
 
         assertThat(statusOf(payment)).isEqualTo(PaymentStatus.PENDING);
-        assertThat(publishedFor(payment, "payments.succeeded")).isEmpty();
+        assertThat(recordedFor(payment)).isEmpty();
     }
 
     // A page payment never created (a Payment Link from the dashboard): acknowledged, so Stripe does not keep sending it
@@ -252,9 +259,21 @@ class StripeWebhookIntegrationTest {
                 """.formatted(eventId, type, payment.getStripeSessionId(), paymentStatus, payment.getOrderId());
     }
 
-    // The events published to this topic for this payment's order. No waiting: the webhook answered only after Kafka
-    // had confirmed its event, so it is there already. The topic is read from its beginning up to its current end
+    // payment's events for this payment's order in the outbox (recorded in the webhook's transaction, so there as
+    // soon as the webhook has answered)
+    private List<OutboxEvent> recordedFor(Payment payment) {
+        return outbox.findByMessageKeyOrderById(payment.getOrderId().toString());
+    }
+
+    // The events published to this topic for this payment's order, once the relay has sent them (a moment after the
+    // webhook's commit: Awaitility waits until there is at least one)
     private List<ConsumerRecord<String, String>> publishedFor(Payment payment, String topic) {
+        return await().atMost(Duration.ofSeconds(30))
+                .until(() -> inKafka(payment, topic), published -> !published.isEmpty());
+    }
+
+    // The topic read from its beginning up to its current end, by a consumer of its own
+    private List<ConsumerRecord<String, String>> inKafka(Payment payment, String topic) {
         try (Consumer<String, String> consumer = consumerFactory.createConsumer("test-" + UUID.randomUUID(), null)) {
             List<TopicPartition> partitions = consumer.partitionsFor(topic).stream()
                     .map(partition -> new TopicPartition(topic, partition.partition()))

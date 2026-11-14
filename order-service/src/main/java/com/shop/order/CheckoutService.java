@@ -12,6 +12,8 @@ import com.shop.order.payment.CheckoutSessionRequest;
 import com.shop.order.payment.PaymentPages;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -32,14 +34,19 @@ public class CheckoutService {
     private final OrderRepository orderRepository;
     private final PaymentPages paymentPages;
     private final OrderEvents orderEvents;
+    private final TransactionTemplate transaction;
 
     public CheckoutService(CustomerCart customerCart, StockReservations stockReservations,
-                           OrderRepository orderRepository, PaymentPages paymentPages, OrderEvents orderEvents) {
+                           OrderRepository orderRepository, PaymentPages paymentPages, OrderEvents orderEvents,
+                           PlatformTransactionManager transactionManager) {
         this.customerCart = customerCart;
         this.stockReservations = stockReservations;
         this.orderRepository = orderRepository;
         this.paymentPages = paymentPages;
         this.orderEvents = orderEvents;
+        // A transaction started in code, around steps 5 and 6 only: the whole checkout must not be one transaction
+        // (see above), but these two writes must be
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     public OrderResponse checkout(String customerId, String customerEmail, UUID idempotencyKey) {
@@ -101,16 +108,19 @@ public class CheckoutService {
         // answer got lost; the customer never saw it, so it expires unpaid. The clean-up (step 9.3) cancels the draft,
         // and catalog releases the stock
 
-        // 5. The draft becomes an order, waiting for its payment on that page
-        //    (transaction 3: UPDATE orders SET status = 'PENDING_PAYMENT', payment_session_id, checkout_url)
+        // 5. + 6. In ONE transaction (transaction 3), so they happen together or not at all (step 10.1):
+        //    5. The draft becomes an order, waiting for its payment on that page
+        //       (UPDATE orders SET status = 'PENDING_PAYMENT', payment_session_id, checkout_url)
+        //    6. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event, not an
+        //       HTTP call to cart: order does not know who listens, and does not wait for them. Recorded in the outbox
+        //       (INSERT INTO outbox_event); OutboxRelay sends it to Kafka a moment later, also if Kafka is away now
         order.awaitPayment(page.sessionId(), page.checkoutUrl());
-        orderRepository.save(order);
-
-        // 6. Tell whoever is interested that the order was placed: cart empties itself (step 7.3). An event in Kafka,
-        //    not an HTTP call to cart: order does not know who listens, and does not wait for them
-        orderEvents.publish(new OrderPlaced(order.getId(), customerId, order.getItems().stream()
-                .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))
-                .toList()));
+        transaction.executeWithoutResult(status -> {
+            orderRepository.save(order);
+            orderEvents.publish(new OrderPlaced(order.getId(), customerId, order.getItems().stream()
+                    .map(item -> new OrderPlaced.Item(item.getProductId(), item.getQuantity()))
+                    .toList()));
+        });
         return OrderResponse.from(order);
     }
 

@@ -112,6 +112,8 @@ GET {{mailpit}}/api/v1/messages?limit=3
 
 ### 9. The same order in every database (from a terminal; replace N with the order's id):
 #   docker exec shop-postgres psql -U postgres -d orders   -c "select id, status, placed_at, customer_email from orders where id = N"
+#   docker exec shop-postgres psql -U postgres -d orders   -c "select id, topic, created_at, published_at from outbox_event where message_key = 'N' order by id"
+#     (order's events: OrderPlaced and OrderPaid, each written with its change, and when the relay sent it)
 #   docker exec shop-postgres psql -U postgres -d payments -c "select id, order_id, status, amount from payment where order_id = N"
 #   docker exec shop-postgres psql -U postgres -d catalog  -c "select order_id, product_id, quantity, status from stock_reservation where order_id = N"
 # notification has no database: it kept nothing, the email is all it left behind

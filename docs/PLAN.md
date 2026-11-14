@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 10.1
+**Current step:** 11.1
 
 ---
 
@@ -598,19 +598,19 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 10: Reliability
 
-- [ ] **10.1 Transactional outbox in order-service**
+- [x] **10.1 Transactional outbox in order-service**
   Build: a Flyway `outbox_event` table; the event is saved in the same transaction as the order; a scheduled relay publishes it to Kafka.
   Learn: the dual-write problem, at-least-once publishing.
 
-- [ ] **10.2 Outbox in payment-service**
+- [x] **10.2 Outbox in payment-service**
   Build: the same pattern again.
   Learn: (repetition).
 
-- [ ] **10.3 Idempotent consumers**
+- [x] **10.3 Idempotent consumers**
   Build: a `processed_event` table (by `eventId`) in the consumers that change data.
   Learn: at-least-once delivery + idempotency = effectively once.
 
-- [ ] **10.4 Resilience for sync calls**
+- [x] **10.4 Resilience for sync calls**
   Build: Resilience4j retry and circuit breaker on order → catalog and order → payment.
   Learn: retry storms, circuit breaker states, fallbacks.
 

@@ -1,39 +1,42 @@
 package com.shop.payment.event;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.kafka.KafkaException;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
-// Publishes payment-service's events to Kafka, and WAITS until Kafka has confirmed each one. Unlike order's
-// OrderEvents, which sends and moves on: here the caller is a Stripe webhook, inside its transaction. Only once Kafka
-// has the event may the webhook be answered 200, because after a 200 Stripe never sends it again. If Kafka does not
-// confirm, the exception rolls the whole webhook back, the answer is 503, and Stripe's own retries try again later
+// payment-service's events. "Publish" means: write the event into the outbox (V3), in the caller's transaction, the
+// Stripe webhook's (step 10.2). It is committed together with the payment's new status, or rolled back with it.
+// OutboxRelay sends it to Kafka a moment later, and keeps trying while Kafka is away.
+// Before, the webhook waited for Kafka inside its transaction and answered 503 when Kafka did not confirm, so Stripe
+// had to send the event again; and when the commit failed after Kafka's confirmation, the event was out without the
+// change. Now Kafka being away no longer concerns the webhook: Stripe gets its 200, and the event waits in the outbox
 @Component
 public class PaymentEvents {
 
-    private static final Logger log = LoggerFactory.getLogger(PaymentEvents.class);
+    private final OutboxRepository outbox;
+    // Spring Boot's Jackson mapper: the event becomes JSON here, once. The relay sends that text unchanged
+    private final JsonMapper jsonMapper;
 
-    private final KafkaTemplate<String, Object> kafkaTemplate;
-
-    PaymentEvents(KafkaTemplate<String, Object> kafkaTemplate) {
-        this.kafkaTemplate = kafkaTemplate;
+    PaymentEvents(OutboxRepository outbox, JsonMapper jsonMapper) {
+        this.outbox = outbox;
+        this.jsonMapper = jsonMapper;
     }
 
+    // MANDATORY: these methods join the caller's transaction, and refuse to run without one
+    // (IllegalTransactionStateException): an event committed on its own would break the outbox's promise
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void publish(PaymentSucceeded event) {
-        send(TopicConfig.PAYMENTS_SUCCEEDED, event.orderId(), event);
+        record(TopicConfig.PAYMENTS_SUCCEEDED, event.orderId(), event);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void publish(PaymentFailed event) {
-        send(TopicConfig.PAYMENTS_FAILED, event.orderId(), event);
+        record(TopicConfig.PAYMENTS_FAILED, event.orderId(), event);
     }
 
     // Our event's id for the Stripe event that caused it: always the same UUID for the same Stripe event id (a
@@ -44,19 +47,7 @@ public class PaymentEvents {
     }
 
     // Key = the order's id: all events of one order go to the same partition, in order
-    private void send(String topic, long orderId, Object event) {
-        try {
-            SendResult<String, Object> result =
-                    kafkaTemplate.send(topic, Long.toString(orderId), event).get(5, TimeUnit.SECONDS);
-            log.info("{} for order {} stored in {}-{} at offset {}", event.getClass().getSimpleName(), orderId,
-                    topic, result.getRecordMetadata().partition(), result.getRecordMetadata().offset());
-        } catch (KafkaException | ExecutionException | TimeoutException e) {
-            // send() itself gave up (Kafka was never reachable: max.block.ms), Kafka refused the event, or it did not
-            // confirm it within 5 seconds
-            throw new PaymentEventNotPublishedException(topic + " for order " + orderId + " not confirmed", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt(); // keep the "interrupted" flag for whoever stops this thread
-            throw new PaymentEventNotPublishedException(topic + " for order " + orderId + " interrupted", e);
-        }
+    private void record(String topic, long orderId, Object event) {
+        outbox.save(new OutboxEvent(topic, Long.toString(orderId), jsonMapper.writeValueAsString(event)));
     }
 }

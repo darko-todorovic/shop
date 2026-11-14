@@ -2,12 +2,14 @@ package com.shop.order.payment;
 
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import com.shop.order.TestcontainersConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -62,12 +64,18 @@ class PaymentClientIntegrationTest {
     PaymentPages paymentPages;
 
     @Autowired
+    @Qualifier("paymentCircuitBreaker")
+    CircuitBreaker paymentCircuitBreaker;
+
+    @Autowired
     OAuth2AuthorizedClientService authorizedClients;
 
     @BeforeEach
     void setUp() {
         // The store lives as long as the Spring context: every test starts without a token
         authorizedClients.removeAuthorizedClient("order-service", "order-service");
+        // and the circuit breaker (step 10.4) closed, without the failures of earlier tests
+        paymentCircuitBreaker.reset();
         keycloak.stubFor(post("/token").willReturn(okJson("""
                 {"access_token": "order-service-token", "token_type": "Bearer", "expires_in": 300}
                 """)));
@@ -106,6 +114,8 @@ class PaymentClientIntegrationTest {
         payment.stubFor(post("/internal/checkout-sessions").willReturn(aResponse().withStatus(503)));
 
         assertThatThrownBy(() -> paymentPages.open(41, TWO_BOOKS)).isInstanceOf(PaymentUnavailableException.class);
+        // A 503 fails fast: tried 3 times in all (step 10.4)
+        payment.verify(3, postRequestedFor(urlEqualTo("/internal/checkout-sessions")));
     }
 
     @Test
@@ -125,6 +135,8 @@ class PaymentClientIntegrationTest {
                 .isInstanceOf(PaymentUnavailableException.class)
                 .rootCause().hasMessageContaining("timed out");
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        // A timeout is NOT retried (step 10.4): payment is slow, more requests would only add to its load
+        payment.verify(1, postRequestedFor(urlEqualTo("/internal/checkout-sessions")));
     }
 
     // payment refusing order-service's own token is a bug in our setup, not a temporary problem: not hidden

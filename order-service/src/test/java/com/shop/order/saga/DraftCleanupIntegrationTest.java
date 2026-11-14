@@ -4,13 +4,10 @@ import com.shop.order.Order;
 import com.shop.order.OrderRepository;
 import com.shop.order.OrderStatus;
 import com.shop.order.TestcontainersConfiguration;
-import com.shop.order.event.OrderCancelled;
-import com.shop.order.event.OrderEventNotPublishedException;
-import com.shop.order.event.OrderEvents;
+import com.shop.order.event.OutboxRepository;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -25,11 +22,11 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doThrow;
+import static org.awaitility.Awaitility.await;
 
-// The clean-up job against real Postgres and Kafka. The scheduler is off in tests, so each test runs the job itself,
-// once, and checks the result right after: no waiting. Drafts are made "old" by moving their created_at back.
-// The same annotations and spies as PaymentEventsKafkaIntegrationTest, so both classes share one Spring context
+// The clean-up job against real Postgres and Kafka. Its timer is off in tests, so each test runs the job itself, once,
+// and checks the result right after (the event in Kafka: once the relay has sent it). Drafts are made "old" by moving
+// their created_at back. The same annotations and spy as PaymentEventsKafkaIntegrationTest: one shared Spring context
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
@@ -47,11 +44,11 @@ class DraftCleanupIntegrationTest {
     @Autowired
     ConsumerFactory<String, String> consumerFactory;
 
-    @MockitoSpyBean
-    PaymentOutcomes outcomes;
+    @Autowired
+    OutboxRepository outbox;
 
     @MockitoSpyBean
-    OrderEvents orderEvents;
+    PaymentOutcomes outcomes;
 
     @Test
     void aDraftNobodyFinishedIsCancelledAndCatalogIsTold() {
@@ -60,9 +57,9 @@ class DraftCleanupIntegrationTest {
         cleanup.cancelAbandonedDrafts();
 
         assertThat(statusOf(draft)).isEqualTo(OrderStatus.CANCELLED);
-        List<ConsumerRecord<String, String>> published =
-                PublishedEvents.forOrder(consumerFactory, "orders.cancelled", draft.getId());
-        assertThat(published).hasSize(1);
+        List<ConsumerRecord<String, String>> published = await().until(
+                () -> PublishedEvents.forOrder(consumerFactory, "orders.cancelled", draft.getId()),
+                inKafka -> inKafka.size() == 1);
         assertThat(new JsonContent(published.getFirst().value())).isLenientlyEqualTo("""
                 {"eventId": "%s", "orderId": %d, "reason": "abandoned"}
                 """.formatted(DraftCleanup.eventIdFor(draft.getId()), draft.getId()));
@@ -80,27 +77,8 @@ class DraftCleanupIntegrationTest {
 
         assertThat(statusOf(recentDraft)).isEqualTo(OrderStatus.NEW);
         assertThat(statusOf(placed)).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(PublishedEvents.forOrder(consumerFactory, "orders.cancelled", recentDraft.getId())).isEmpty();
-        assertThat(PublishedEvents.forOrder(consumerFactory, "orders.cancelled", placed.getId())).isEmpty();
-    }
-
-    // Kafka does not confirm OrderCancelled: that draft's transaction is rolled back, so it is NOT left cancelled
-    // without its event (catalog would never release its stock). The next run cancels it, and publishes once
-    @Test
-    void whenKafkaDoesNotConfirmTheDraftWaitsForTheNextRun() {
-        Order draft = draftFromMinutesAgo(6);
-        doThrow(new OrderEventNotPublishedException("orders.cancelled for order " + draft.getId() + " not confirmed",
-                null))
-                .doCallRealMethod()
-                .when(orderEvents).publishAndWait(
-                        ArgumentMatchers.<OrderCancelled>argThat(event -> event.orderId().equals(draft.getId())));
-
-        cleanup.cancelAbandonedDrafts();
-        assertThat(statusOf(draft)).isEqualTo(OrderStatus.NEW);
-
-        cleanup.cancelAbandonedDrafts();
-        assertThat(statusOf(draft)).isEqualTo(OrderStatus.CANCELLED);
-        assertThat(PublishedEvents.forOrder(consumerFactory, "orders.cancelled", draft.getId())).hasSize(1);
+        assertThat(PublishedEvents.recorded(outbox, "orders.cancelled", recentDraft.getId())).isEmpty();
+        assertThat(PublishedEvents.recorded(outbox, "orders.cancelled", placed.getId())).isEmpty();
     }
 
     // A draft as checkout saves it in step 2, created this many minutes ago

@@ -3,6 +3,8 @@ package com.shop.order.saga;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
+import com.shop.order.event.OutboxEvent;
+import com.shop.order.event.OutboxRepository;
 import org.springframework.kafka.core.ConsumerFactory;
 
 import java.time.Duration;
@@ -11,14 +13,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// What order published to a topic for one order, for the saga tests. No waiting: order publishes and waits for
-// Kafka's confirmation BEFORE it commits, so once a test sees the new status, the event is in Kafka. The topic is
-// read from its beginning up to its current end (as payment's tests do), by a consumer of its own
+// What order published for one order, for the saga tests: in the outbox (recorded in the same transaction as the
+// order's change, so it is there as soon as the change is), and in Kafka (where the relay puts it a moment later)
 final class PublishedEvents {
 
     private PublishedEvents() {
     }
 
+    // The order's events in the outbox for this topic, sent or not
+    static List<OutboxEvent> recorded(OutboxRepository outbox, String topic, long orderId) {
+        return outbox.findByMessageKeyOrderById(Long.toString(orderId)).stream()
+                .filter(event -> event.getTopic().equals(topic))
+                .toList();
+    }
+
+    // The order's events in Kafka for this topic right now: read from the beginning up to the current end (as
+    // payment's tests do), by a consumer of its own. No waiting: the callers wait for the relay
     static List<ConsumerRecord<String, String>> forOrder(ConsumerFactory<String, String> consumerFactory, String topic,
                                                          long orderId) {
         try (Consumer<String, String> consumer = consumerFactory.createConsumer("test-" + UUID.randomUUID(), null)) {

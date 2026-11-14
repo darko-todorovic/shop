@@ -17,16 +17,17 @@ import java.util.UUID;
 
 // What a payment's outcome does to its order: paid, or cancelled, and order's own event about it for the next
 // services (catalog, notification). Each payment event is handled in ONE transaction: load the order, change its
-// status, publish order's event and wait until Kafka has it, and only then commit (Hibernate sends the UPDATE then:
-// dirty checking, no save() needed). If Kafka does not confirm, OrderEventNotPublishedException rolls the new status
-// back, and the error handler tries the payment event again: the order changes and its event is published together,
-// or neither. Almost: when the commit itself fails after Kafka's confirmation, the event is published again on the
-// next try. It has the same eventId then, so the consumers can tell (step 10.3); the outbox closes this gap (10.1).
+// status, record order's event in the outbox, commit (Hibernate sends the UPDATE then: dirty checking, no save()
+// needed). The order's change and its event are committed together, or neither (step 10.1); OutboxRelay sends the
+// event to Kafka afterwards, and Kafka being away no longer affects this transaction.
 //
-// Kafka delivers at least once, so the same payment event can arrive again (order stopped before it committed the
-// offset). An order that already has the status the event asks for has seen that event: it is a repeat, and nothing
-// happens, nothing is published again. Every other change goes through the order's state machine (Order.moveTo); a
-// change it refuses throws, and the error handler moves the event to the dead letter topic, for a person to look at
+// Kafka delivers at least once, and payment's outbox may send an event twice, so the same payment event can arrive
+// again. First check (step 10.3): its eventId in processed_event. Already there: a repeat, nothing happens, nothing is
+// published again. Second check: an order that already has the status the event asks for (a DIFFERENT event with the
+// same outcome) changes nothing either. Every other change goes through the order's state machine (Order.moveTo); a
+// change it refuses throws, and the error handler moves the event to the dead letter topic, for a person to look at.
+// Whatever throws rolls the whole transaction back, the event's id in processed_event included: a retry, or a person
+// replaying the dead letter, handles it as new
 @Service
 class PaymentOutcomes {
 
@@ -34,22 +35,28 @@ class PaymentOutcomes {
 
     private final OrderRepository orderRepository;
     private final OrderEvents orderEvents;
+    private final ProcessedEvents processedEvents;
 
-    PaymentOutcomes(OrderRepository orderRepository, OrderEvents orderEvents) {
+    PaymentOutcomes(OrderRepository orderRepository, OrderEvents orderEvents, ProcessedEvents processedEvents) {
         this.orderRepository = orderRepository;
         this.orderEvents = orderEvents;
+        this.processedEvents = processedEvents;
     }
 
     @Transactional
     public void succeeded(PaymentSucceeded event) {
+        if (!processedEvents.firstTime(event.eventId())) {
+            log.info("PaymentSucceeded {} for order {} was already handled: delivered again, nothing to do",
+                    event.eventId(), event.orderId());
+            return;
+        }
         Order order = find(event.orderId());
         if (order.getStatus() == OrderStatus.PAID) {
-            log.info("Order {} is already PAID: PaymentSucceeded {} was delivered again, nothing to do",
-                    order.getId(), event.eventId());
+            log.info("Order {} is already PAID: PaymentSucceeded {} changes nothing", order.getId(), event.eventId());
             return;
         }
         order.markPaid(); // NEW or CANCELLED: IllegalStateException
-        orderEvents.publishAndWait(new OrderPaid(eventIdFor("order-paid", event.eventId()), event.occurredAt(),
+        orderEvents.publish(new OrderPaid(eventIdFor("order-paid", event.eventId()), event.occurredAt(),
                 order.getId(), order.getCustomerId(), order.getCustomerEmail(),
                 order.getItems().stream()
                         .map(item -> new OrderPaid.Item(item.getProductId(), item.getProductName(),
@@ -61,21 +68,25 @@ class PaymentOutcomes {
 
     @Transactional
     public void failed(PaymentFailed event) {
+        if (!processedEvents.firstTime(event.eventId())) {
+            log.info("PaymentFailed {} for order {} was already handled: delivered again, nothing to do",
+                    event.eventId(), event.orderId());
+            return;
+        }
         Order order = find(event.orderId());
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            log.info("Order {} is already CANCELLED: PaymentFailed {} was delivered again, nothing to do",
-                    order.getId(), event.eventId());
+            log.info("Order {} is already CANCELLED: PaymentFailed {} changes nothing", order.getId(),
+                    event.eventId());
             return;
         }
         order.cancel(); // PAID: IllegalStateException
-        orderEvents.publishAndWait(new OrderCancelled(eventIdFor("order-cancelled", event.eventId()),
+        orderEvents.publish(new OrderCancelled(eventIdFor("order-cancelled", event.eventId()),
                 event.occurredAt(), order.getId(), "payment-" + event.reason()));
         log.info("Order {} is CANCELLED: its payment failed ({})", order.getId(), event.reason());
     }
 
     // order's event id for the payment event that caused it: always the same UUID for the same payment event (a
-    // name-based UUID, computed instead of drawn at random, like payment's own PaymentEvents.eventIdFor). When the
-    // payment event is handled again after a failure, order's event is published again with the SAME id
+    // name-based UUID, computed instead of drawn at random, like payment's own PaymentEvents.eventIdFor)
     static UUID eventIdFor(String kind, UUID paymentEventId) {
         return UUID.nameUUIDFromBytes((kind + ":" + paymentEventId).getBytes(StandardCharsets.UTF_8));
     }

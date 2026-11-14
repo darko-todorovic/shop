@@ -2,12 +2,14 @@ package com.shop.order.catalog;
 
 import com.github.tomakehurst.wiremock.client.BasicCredentials;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import com.shop.order.TestcontainersConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -65,6 +67,10 @@ class CatalogClientIntegrationTest {
     @Autowired
     StockReservations stockReservations;
 
+    @Autowired
+    @Qualifier("catalogCircuitBreaker")
+    CircuitBreaker catalogCircuitBreaker;
+
     // Where order keeps the tokens it got (one per name)
     @Autowired
     OAuth2AuthorizedClientService authorizedClients;
@@ -73,6 +79,8 @@ class CatalogClientIntegrationTest {
     void setUp() {
         // The store lives as long as the Spring context, which later tests reuse: every test starts without a token
         authorizedClients.removeAuthorizedClient("order-service", "order-service");
+        // and the circuit breaker (step 10.4) closed, without the failures of earlier tests
+        catalogCircuitBreaker.reset();
         keycloakIssues("token-1", 300);
         catalog.stubFor(post("/internal/stock-reservations").willReturn(ok()));
     }
@@ -164,6 +172,9 @@ class CatalogClientIntegrationTest {
                         .containsExactly(
                                 new NotEnoughStockException.Shortage(25L, 2, 1),
                                 new NotEnoughStockException.Shortage(7L, 1, 0)));
+        // catalog's clear answer, not a failure: never retried (step 10.4), and not counted by the circuit breaker
+        catalog.verify(1, postRequestedFor(urlEqualTo("/internal/stock-reservations")));
+        assertThat(catalogCircuitBreaker.getMetrics().getNumberOfFailedCalls()).isZero();
     }
 
     // catalog's 409 after its retries ran out ("changed by someone else at the same moment"): no shortages in it.
@@ -180,6 +191,8 @@ class CatalogClientIntegrationTest {
 
         assertThatThrownBy(() -> stockReservations.reserve(17, List.of(new StockReservationRequest.Item(25L, 1))))
                 .isInstanceOf(CatalogUnavailableException.class);
+        // Temporary, and fast: tried 3 times in all (step 10.4)
+        catalog.verify(3, postRequestedFor(urlEqualTo("/internal/stock-reservations")));
     }
 
     // "catalog" answers only after 5 seconds; the read timeout (500 ms in this test) cuts it off
