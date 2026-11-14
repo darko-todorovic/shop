@@ -2,6 +2,12 @@
   <a routerLink="/" class="brand">{{ title() }}</a>
   <span class="spacer"></span>
   @if (auth.loggedIn()) {
+    <!-- The badge shows the store's count; it changes as soon as any page changes the cart -->
+    <a matIconButton routerLink="/cart" aria-label="Cart">
+      <mat-icon [matBadge]="cart.count()" [matBadgeHidden]="cart.count() === 0">
+        shopping_cart
+      </mat-icon>
+    </a>
     <span class="username">{{ auth.username() }}</span>
     <button matButton (click)="auth.logout()">Log out</button>
   } @else {

@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.5
+**Current step:** 12.6
 
 ---
 
@@ -647,8 +647,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: OIDC authorization code + PKCE with `keycloak-angular` (silent `check-sso` on startup); an interceptor that attaches the token to the gateway's API only; route guards; shop-web allows the redirect `http://localhost:4200/*`.
   Learn: how a single-page app logs in, token refresh.
 
-- [ ] **12.5 Cart page**
-  Build: view and change the cart.
+- [x] **12.5 Cart page**
+  Build: view and change the cart; "Add to cart" on the product page; the cart's size as a badge in the toolbar (one `CartStore` shared by all three).
   Learn: shared state between components.
 
 - [ ] **12.6 Checkout**

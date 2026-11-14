@@ -17,7 +17,15 @@
       } @else {
         <p>In stock</p>
       }
+      @if (inCart() > 0) {
+        <p>{{ inCart() }} in your cart</p>
+      }
     </mat-card-content>
+    <mat-card-actions>
+      <button matButton="filled" [disabled]="item.stock === 0 || adding()" (click)="addToCart()">
+        {{ auth.loggedIn() ? 'Add to cart' : 'Log in to buy' }}
+      </button>
+    </mat-card-actions>
   </mat-card>
 } @else if (notFound()) {
   <p>This product does not exist (any more).</p>

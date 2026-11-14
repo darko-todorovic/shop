@@ -1,0 +1,46 @@
+.lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-width: 800px;
+}
+
+// One line: the name takes the free width, the other columns a fixed one, so they line up from line to line
+li {
+  display: grid;
+  grid-template-columns: 1fr 90px 140px 100px 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.name {
+  color: inherit;
+}
+
+.unit-price,
+.line-total {
+  text-align: right;
+}
+
+.quantity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.count {
+  min-width: 24px;
+  text-align: center;
+}
+
+.total {
+  max-width: 800px;
+  text-align: right;
+  font: var(--mat-sys-title-large);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

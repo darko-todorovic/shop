@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { loggedInGuard } from './auth/guards';
 
 // Which page the router shows in <router-outlet /> for which URL. The router tries the routes from top to bottom and
 // takes the first that matches
@@ -19,6 +20,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./products/product-details/product-details').then((m) => m.ProductDetails),
     title: 'Product · Shop',
+  },
+  // canActivate: the guard runs first; without a login it sends the browser to Keycloak instead
+  {
+    path: 'cart',
+    canActivate: [loggedInGuard],
+    loadComponent: () => import('./cart/cart-page/cart-page').then((m) => m.CartPage),
+    title: 'Cart · Shop',
   },
   // Any other URL: back to the product list
   { path: '**', redirectTo: 'products' },
