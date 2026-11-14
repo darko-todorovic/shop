@@ -95,6 +95,22 @@ class OrderOutcomeKafkaIntegrationTest {
         assertThat(stockOf(cleanCode)).isEqualTo(10);
     }
 
+    // The same event twice (Kafka's at-least-once delivery, or order's outbox sending it again): its id is in
+    // processed_event after the first time (step 10.3), so the stock comes back once, not twice
+    @Test
+    void theSameEventTwiceGivesTheStockBackOnce(CapturedOutput log) {
+        reserve(107, 2);
+        UUID eventId = UUID.randomUUID();
+
+        send("orders.cancelled", 107, orderCancelledJson(eventId, 107));
+        send("orders.cancelled", 107, orderCancelledJson(eventId, 107));
+
+        await().untilAsserted(() -> assertThat(log.getOut())
+                .contains("OrderCancelled " + eventId + " for order 107 was already handled"));
+        assertThat(statusesOf(107)).containsOnly(ReservationStatus.RELEASED);
+        assertThat(stockOf(cleanCode)).isEqualTo(10);
+    }
+
     // Three events that can never work, then a valid one right behind them in the same topic
     @Test
     void eventsThatCanNeverWorkGoToTheDeadLetterTopic() {
@@ -135,7 +151,9 @@ class OrderOutcomeKafkaIntegrationTest {
     }
 
     // A checkout reserved the same product while the release was running: the release's UPDATE finds a newer version
-    // of the product and fails. The error handler pauses and tries again, and the second try reads the new stock
+    // of the product and fails. The error handler pauses and tries again, and the second try reads the new stock.
+    // The failed first try is rolled back completely, the event's id in processed_event included: otherwise the second
+    // try would be skipped as "already handled" (step 10.3), and the stock would never come back
     @Test
     void aReleaseThatCollidesWithACheckoutIsRetried(CapturedOutput log) {
         reserve(106, 4);
@@ -170,9 +188,13 @@ class OrderOutcomeKafkaIntegrationTest {
     }
 
     private static String orderCancelledJson(long orderId) {
+        return orderCancelledJson(UUID.randomUUID(), orderId);
+    }
+
+    private static String orderCancelledJson(UUID eventId, long orderId) {
         return """
                 {"eventId": "%s", "occurredAt": "2026-11-13T14:36:00Z", "orderId": %d, "reason": "payment-expired"}"""
-                .formatted(UUID.randomUUID(), orderId);
+                .formatted(eventId, orderId);
     }
 
     private List<ReservationStatus> statusesOf(long orderId) {

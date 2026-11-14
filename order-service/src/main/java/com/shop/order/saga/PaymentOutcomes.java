@@ -21,10 +21,13 @@ import java.util.UUID;
 // needed). The order's change and its event are committed together, or neither (step 10.1); OutboxRelay sends the
 // event to Kafka afterwards, and Kafka being away no longer affects this transaction.
 //
-// Kafka delivers at least once, so the same payment event can arrive again (order stopped before it committed the
-// offset). An order that already has the status the event asks for has seen that event: it is a repeat, and nothing
-// happens, nothing is published again. Every other change goes through the order's state machine (Order.moveTo); a
-// change it refuses throws, and the error handler moves the event to the dead letter topic, for a person to look at
+// Kafka delivers at least once, and payment's outbox may send an event twice, so the same payment event can arrive
+// again. First check (step 10.3): its eventId in processed_event. Already there: a repeat, nothing happens, nothing is
+// published again. Second check: an order that already has the status the event asks for (a DIFFERENT event with the
+// same outcome) changes nothing either. Every other change goes through the order's state machine (Order.moveTo); a
+// change it refuses throws, and the error handler moves the event to the dead letter topic, for a person to look at.
+// Whatever throws rolls the whole transaction back, the event's id in processed_event included: a retry, or a person
+// replaying the dead letter, handles it as new
 @Service
 class PaymentOutcomes {
 
@@ -32,18 +35,24 @@ class PaymentOutcomes {
 
     private final OrderRepository orderRepository;
     private final OrderEvents orderEvents;
+    private final ProcessedEvents processedEvents;
 
-    PaymentOutcomes(OrderRepository orderRepository, OrderEvents orderEvents) {
+    PaymentOutcomes(OrderRepository orderRepository, OrderEvents orderEvents, ProcessedEvents processedEvents) {
         this.orderRepository = orderRepository;
         this.orderEvents = orderEvents;
+        this.processedEvents = processedEvents;
     }
 
     @Transactional
     public void succeeded(PaymentSucceeded event) {
+        if (!processedEvents.firstTime(event.eventId())) {
+            log.info("PaymentSucceeded {} for order {} was already handled: delivered again, nothing to do",
+                    event.eventId(), event.orderId());
+            return;
+        }
         Order order = find(event.orderId());
         if (order.getStatus() == OrderStatus.PAID) {
-            log.info("Order {} is already PAID: PaymentSucceeded {} was delivered again, nothing to do",
-                    order.getId(), event.eventId());
+            log.info("Order {} is already PAID: PaymentSucceeded {} changes nothing", order.getId(), event.eventId());
             return;
         }
         order.markPaid(); // NEW or CANCELLED: IllegalStateException
@@ -59,10 +68,15 @@ class PaymentOutcomes {
 
     @Transactional
     public void failed(PaymentFailed event) {
+        if (!processedEvents.firstTime(event.eventId())) {
+            log.info("PaymentFailed {} for order {} was already handled: delivered again, nothing to do",
+                    event.eventId(), event.orderId());
+            return;
+        }
         Order order = find(event.orderId());
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            log.info("Order {} is already CANCELLED: PaymentFailed {} was delivered again, nothing to do",
-                    order.getId(), event.eventId());
+            log.info("Order {} is already CANCELLED: PaymentFailed {} changes nothing", order.getId(),
+                    event.eventId());
             return;
         }
         order.cancel(); // PAID: IllegalStateException

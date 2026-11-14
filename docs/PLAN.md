@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 10.3
+**Current step:** 10.4
 
 ---
 
@@ -606,7 +606,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: the same pattern again.
   Learn: (repetition).
 
-- [ ] **10.3 Idempotent consumers**
+- [x] **10.3 Idempotent consumers**
   Build: a `processed_event` table (by `eventId`) in the consumers that change data.
   Learn: at-least-once delivery + idempotency = effectively once.
 

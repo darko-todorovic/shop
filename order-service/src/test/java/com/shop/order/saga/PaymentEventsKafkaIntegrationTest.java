@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.converter.ConversionException;
@@ -62,6 +63,10 @@ class PaymentEventsKafkaIntegrationTest {
     @Autowired
     OutboxRepository outbox;
 
+    // Plain SQL, to look at processed_event itself
+    @Autowired
+    JdbcClient jdbc;
+
     // The real bean, wrapped so that a test can make one call fail: the database "away for a moment"
     @MockitoSpyBean
     PaymentOutcomes outcomes;
@@ -100,21 +105,53 @@ class PaymentEventsKafkaIntegrationTest {
                 """.formatted(PaymentOutcomes.eventIdFor("order-cancelled", paymentEventId), order.getId()));
     }
 
-    // Kafka delivers at least once: the same event again finds the order already PAID, and nothing happens: no
-    // second OrderPaid, and NOT a conflict for the dead letter topic
+    // Kafka delivers at least once, and payment's outbox may send an event twice: the same event (same eventId) again
+    // finds its id in processed_event (step 10.3), and nothing happens: no second OrderPaid, and NOT a conflict for the
+    // dead letter topic
     @Test
-    void theSameEventAgainChangesNothing(CapturedOutput log) {
+    void theSameEventAgainIsHandledOnce(CapturedOutput log) {
         Order order = orderRepository.save(waitingForPayment());
-        String event = paymentSucceededJson(UUID.randomUUID(), order.getId());
+        UUID eventId = UUID.randomUUID();
+        String event = paymentSucceededJson(eventId, order.getId());
 
         send("payments.succeeded", order.getId(), event);
         send("payments.succeeded", order.getId(), event);
 
         await().untilAsserted(() -> assertThat(log.getOut())
-                .contains("Order " + order.getId() + " is already PAID: PaymentSucceeded"));
+                .contains("PaymentSucceeded " + eventId + " for order " + order.getId() + " was already handled"));
         assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID);
         assertThat(log.getOut()).doesNotContain("Order " + order.getId() + " cannot go from");
         assertThat(PublishedEvents.recorded(outbox, "orders.paid", order.getId())).hasSize(1);
+        assertThat(jdbc.sql("select count(*) from processed_event where event_id = ?").param(eventId)
+                .query(Long.class).single()).isEqualTo(1);
+    }
+
+    // A DIFFERENT event with the same outcome (another eventId, the order already PAID): not a repeat for
+    // processed_event, but the order's status shows there is nothing to do
+    @Test
+    void anotherEventWithTheSameOutcomeChangesNothing(CapturedOutput log) {
+        Order order = orderRepository.save(waitingForPayment());
+
+        send("payments.succeeded", order.getId(), paymentSucceededJson(UUID.randomUUID(), order.getId()));
+        send("payments.succeeded", order.getId(), paymentSucceededJson(UUID.randomUUID(), order.getId()));
+
+        await().untilAsserted(() -> assertThat(log.getOut())
+                .contains("Order " + order.getId() + " is already PAID: PaymentSucceeded"));
+        assertThat(PublishedEvents.recorded(outbox, "orders.paid", order.getId())).hasSize(1);
+    }
+
+    // An event that fails leaves no trace in processed_event: its id is rolled back with the failed change, so the
+    // dead letter can be sent again once the cause is fixed, and is then handled as new
+    @Test
+    void aFailedEventIsNotRememberedAsHandled() {
+        UUID eventId = UUID.randomUUID();
+        long unknownOrderId = 888_888_888L;
+
+        send("payments.succeeded", unknownOrderId, paymentSucceededJson(eventId, unknownOrderId));
+
+        readDeadLetters(Long.toString(unknownOrderId)); // waits until it is in the dead letter topic
+        assertThat(jdbc.sql("select count(*) from processed_event where event_id = ?").param(eventId)
+                .query(Long.class).single()).isZero();
     }
 
     // Three events that can never work, then a valid one right behind them: each bad one goes to its dead letter
