@@ -1,0 +1,118 @@
+# A whole purchase, from the catalog to the confirmation email (step 9.5). Run the requests top to bottom: choose the
+# "local" environment at the top of the editor, then click ▶ next to each one. Each answer passes what the next
+# requests need (the order's id) through client.global, and prints what to look at into the "Response handler" tab.
+#
+# Before you start:
+#   docker compose -f docker/compose.yml up -d        (Postgres, Redis, Kafka, Kafka UI, Keycloak, Mailpit)
+#   config-server, eureka-server, then catalog, cart, order, payment and notification (IntelliJ run configurations)
+#   stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:8084/webhooks/stripe
+# The customer is alice (the "customer" login: alice/alice).
+#
+# Where the order goes:
+#   cart --GET /cart--> order --reserve--> catalog
+#                       order --page-----> payment --> Stripe
+#                       order --orders.placed--> cart (removes the ordered products)
+#   you pay on Stripe's page --> Stripe --webhook--> stripe listen --> payment --payments.succeeded--> order
+#                       order --orders.paid--> catalog (confirms the stock) and notification (emails alice)
+
+### 0. Who is running: every service registered with Eureka (the dashboard: http://localhost:8761)
+GET {{eureka}}/eureka/apps
+Accept: application/json
+
+> {%
+    const names = response.body.applications.application.map(app => app.name).sort();
+    client.log("Registered: " + names.join(", "));
+    client.test("all five services are registered", () => {
+        ["CATALOG-SERVICE", "CART-SERVICE", "ORDER-SERVICE", "PAYMENT-SERVICE", "NOTIFICATION-SERVICE"]
+            .forEach(name => client.assert(names.includes(name), name + " is missing"));
+    });
+%}
+
+### 1. What catalog sells: Clean Code, and how many are still available (the stock after all reservations)
+GET {{catalog}}/products/1
+
+> {%
+    client.global.set("stockBefore", response.body.stock);
+    client.log("Clean Code: " + response.body.stock + " available");
+%}
+
+### 2. One Clean Code into alice's cart (Redis: HGETALL cart:<alice's id>)
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
+### 3. Check out. order reads the cart, saves a draft, reserves the stock in catalog, asks payment for Stripe's page,
+# and answers 201 with the order (PENDING_PAYMENT) and its checkoutUrl.
+# Kafka UI (http://localhost:8090): Topics -> orders.placed -> Messages: the OrderPlaced, its key is the order's id
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: {{$random.uuid}}
+
+> {%
+    client.global.set("orderId", response.body.id);
+    client.test("the order waits for its payment", () => client.assert(response.body.status === "PENDING_PAYMENT"));
+    client.log("Order " + response.body.id + " is placed. Pay for it here (card 4242 4242 4242 4242, any future date,");
+    client.log("any CVC): " + response.body.checkoutUrl);
+%}
+
+### 4. The cart is empty again: cart read OrderPlaced and removed the ordered product (group cart-service)
+GET {{cart}}/cart
+Authorization: Bearer {{$auth.token("customer")}}
+
+### 5. The book is reserved: one less available. The reservation in catalog's database:
+#   docker exec shop-postgres psql -U postgres -d catalog -c "select order_id, product_id, quantity, status from stock_reservation order by id desc limit 3"
+GET {{catalog}}/products/1
+
+> {%
+    const before = client.global.get("stockBefore");
+    client.log("Clean Code: " + before + " before, " + response.body.stock + " now (RESERVED for the order)");
+    client.test("one piece is reserved", () => client.assert(response.body.stock === before - 1));
+%}
+
+### ===== Now open the checkoutUrl from step 3 (Response handler tab) and pay. Then continue =====
+# Behind the scenes, in this order:
+#   stripe listen:  --> checkout.session.completed [evt_...]   <-- [200] POST http://localhost:8084/webhooks/stripe
+#   payment:  the payment becomes SUCCEEDED, PaymentSucceeded is stored in payments.succeeded
+#   order:    "Received PaymentSucceeded ... for order N", "OrderPaid for order N stored in orders.paid-...", "Order N is PAID"
+#   catalog:  "Received OrderPaid ... for order N", "Stock of order N confirmed"
+#   notification: "Sending the confirmation for order N to alice@example.com", "Confirmation for order N sent"
+# Kafka UI -> Consumers: cart-service, order-service, catalog-service and notification-service, all with lag 0.
+# orders.paid is read by TWO groups (catalog-service and notification-service): each of them gets every event.
+# Stripe dashboard (test mode): Payments shows the payment; Developers -> Events shows checkout.session.completed
+# with metadata.orderId
+
+### 6. The order is PAID. Its checkoutUrl is gone: there is nothing left to pay
+GET {{order}}/orders/{{orderId}}
+Authorization: Bearer {{$auth.token("customer")}}
+
+> {%
+    client.test("the order is paid", () => client.assert(response.body.status === "PAID", "still " + response.body.status));
+%}
+
+### 7. The book stays taken: the reservation is CONFIRMED, the stock does not come back (it would for a cancellation)
+GET {{catalog}}/products/1
+
+> {%
+    const before = client.global.get("stockBefore");
+    client.test("the piece stays sold", () => client.assert(response.body.stock === before - 1));
+%}
+
+### 8. The confirmation email, newest first in Mailpit (also on its page: http://localhost:8025)
+GET {{mailpit}}/api/v1/messages?limit=3
+
+> {%
+    const subject = "Your order " + client.global.get("orderId") + " is paid";
+    client.test("alice got the confirmation", () =>
+        client.assert(response.body.messages.some(mail => mail.Subject === subject), "no email '" + subject + "'"));
+%}
+
+### 9. The same order in every database (from a terminal; replace N with the order's id):
+#   docker exec shop-postgres psql -U postgres -d orders   -c "select id, status, placed_at, customer_email from orders where id = N"
+#   docker exec shop-postgres psql -U postgres -d payments -c "select id, order_id, status, amount from payment where order_id = N"
+#   docker exec shop-postgres psql -U postgres -d catalog  -c "select order_id, product_id, quantity, status from stock_reservation where order_id = N"
+# notification has no database: it kept nothing, the email is all it left behind
+GET {{notification}}/actuator/health

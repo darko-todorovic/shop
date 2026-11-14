@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 9.5
+**Current step:** 9.6
 
 ---
 
@@ -588,7 +588,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: Mailpit in compose; a new module (8085) with no database that consumes `OrderPaid` and sends an email with Spring Mail.
   Learn: two consumer groups receiving the same event, a service without a database.
 
-- [ ] **9.5 Walkthrough: a successful purchase**
+- [x] **9.5 Walkthrough: a successful purchase**
   Build: a full purchase script in `http/`.
   Learn: following one order through Eureka, Kafka UI, the databases, Mailpit and the Stripe dashboard.
 

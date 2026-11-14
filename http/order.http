@@ -47,9 +47,9 @@ GET {{order}}/actuator/health
 #   reads the cart (alice's token) -> saves a draft (NEW) -> reserves the stock in catalog (order-service's own
 #   token) -> asks payment for the Stripe payment page (order-service's own token again) -> the draft becomes
 #   PENDING_PAYMENT -> publishes OrderPlaced to Kafka, and cart removes the ordered products a moment later.
-# The answer contains "checkoutUrl": open it and pay with 4242 4242 4242 4242. The order stays PENDING_PAYMENT
-# for now: payment hears from Stripe in step 8.5, and the order becomes PAID in step 9.1.
-# The stock stays reserved in catalog's dev data (releasing comes in Phase 9).
+# The answer contains "checkoutUrl": open it and pay with 4242 4242 4242 4242 (with stripe listen running): the
+# order becomes PAID a moment later, and catalog confirms its stock. An unpaid page expires after 31 minutes: the
+# order becomes CANCELLED, and catalog releases its stock. The whole purchase, step by step: purchase.http
 # Every checkout attempt sends its own Idempotency-Key (step 7.6): {{$random.uuid}} makes a new one on every click,
 # so every click here is a new attempt, as if alice pressed "Place order" again
 
