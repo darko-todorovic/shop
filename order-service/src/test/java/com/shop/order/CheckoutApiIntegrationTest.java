@@ -2,7 +2,9 @@ package com.shop.order;
 
 import com.github.tomakehurst.wiremock.client.BasicCredentials;
 import com.github.tomakehurst.wiremock.http.Fault;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -92,6 +95,15 @@ class CheckoutApiIntegrationTest {
     @Autowired
     OAuth2AuthorizedClientService authorizedClients;
 
+    // The circuit breakers (step 10.4) count calls across tests: each test starts with both closed and empty
+    @Autowired
+    @Qualifier("catalogCircuitBreaker")
+    CircuitBreaker catalogCircuitBreaker;
+
+    @Autowired
+    @Qualifier("paymentCircuitBreaker")
+    CircuitBreaker paymentCircuitBreaker;
+
     // Spring Boot's factory for Kafka consumers (key and value as plain text): the test reads orders.placed with it
     @Autowired
     ConsumerFactory<String, String> consumerFactory;
@@ -99,6 +111,8 @@ class CheckoutApiIntegrationTest {
     @BeforeEach
     void setUp() {
         orders.deleteAll();
+        catalogCircuitBreaker.reset();
+        paymentCircuitBreaker.reset();
         // No stored token from an earlier test: every test sees order fetch its own
         authorizedClients.removeAuthorizedClient("order-service", "order-service");
         keycloak.stubFor(post("/token").willReturn(okJson("""
@@ -246,6 +260,52 @@ class CheckoutApiIntegrationTest {
 
     // payment's own 503 (Stripe is down): the stock is already reserved, so the draft stays NEW for the clean-up
     // (step 9.3), like when catalog does not answer. alice gets 503 and no event is published
+    // catalog fails once, quickly (a 503), and works the next time: the retry (step 10.4) makes the checkout work, and
+    // alice never notices. Retrying is safe: catalog reserves once per order
+    @Test
+    void catalogFailingOnceIsRetriedAndTheCheckoutWorks() {
+        cartContains("""
+                [{"productId": 25, "name": "Chess Set", "unitPrice": 59.00, "quantity": 1, "lineTotal": 59.00}]
+                """);
+        catalog.stubFor(post("/internal/stock-reservations").inScenario("catalog hiccup")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(503))
+                .willSetStateTo("recovered"));
+        catalog.stubFor(post("/internal/stock-reservations").inScenario("catalog hiccup")
+                .whenScenarioStateIs("recovered")
+                .willReturn(ok()));
+
+        assertThat(checkout()).hasStatus(HttpStatus.CREATED);
+
+        catalog.verify(2, postRequestedFor(urlEqualTo("/internal/stock-reservations")));
+        assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    // payment keeps failing. The first checkout tries 3 times, the second gets 2 tries in: after 5 failed calls the
+    // circuit breaker OPENS. From then on order does not even ask payment: the third checkout is a 503 at once, and
+    // payment sees no request at all. payment gets time to recover, alice a quick answer
+    @Test
+    void whenPaymentKeepsFailingTheCircuitOpensAndOrderStopsAsking() {
+        cartContains("""
+                [{"productId": 25, "name": "Chess Set", "unitPrice": 59.00, "quantity": 1, "lineTotal": 59.00}]
+                """);
+        payment.stubFor(post("/internal/checkout-sessions").willReturn(aResponse().withStatus(503)));
+
+        assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(checkout()).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+
+        payment.verify(5, postRequestedFor(urlEqualTo("/internal/checkout-sessions")));
+        assertThat(paymentCircuitBreaker.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+
+        assertThat(checkout())
+                .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("Checkout is temporarily unavailable, please try again later");
+        payment.verify(5, postRequestedFor(urlEqualTo("/internal/checkout-sessions")));
+        // Each circuit is on its own: catalog was asked every time, its circuit stays closed
+        assertThat(catalogCircuitBreaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+    }
+
     @Test
     void paymentUnavailableKeepsTheDraft() {
         cartContains("""
@@ -259,6 +319,8 @@ class CheckoutApiIntegrationTest {
                 .isEqualTo("Checkout is temporarily unavailable, please try again later");
 
         catalog.verify(1, postRequestedFor(urlEqualTo("/internal/stock-reservations")));
+        // A 503 fails fast, so it was tried 3 times (step 10.4) before order gave up
+        payment.verify(3, postRequestedFor(urlEqualTo("/internal/checkout-sessions")));
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.NEW);
     }
 

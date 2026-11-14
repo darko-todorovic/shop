@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 10.4
+**Current step:** 11.1
 
 ---
 
@@ -610,7 +610,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a `processed_event` table (by `eventId`) in the consumers that change data.
   Learn: at-least-once delivery + idempotency = effectively once.
 
-- [ ] **10.4 Resilience for sync calls**
+- [x] **10.4 Resilience for sync calls**
   Build: Resilience4j retry and circuit breaker on order → catalog and order → payment.
   Learn: retry storms, circuit breaker states, fallbacks.
 
