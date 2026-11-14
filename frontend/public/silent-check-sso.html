@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- Keycloak loads this page in a hidden iframe at startup ("check-sso") and answers with a login code if the browser
+     still has a Keycloak session. The page hands that answer to the app, which then logs in without a visible
+     redirect -->
+<html>
+  <body>
+    <script>
+      parent.postMessage(location.href, location.origin);
+    </script>
+  </body>
+</html>

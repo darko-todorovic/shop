@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 
-// Material 3 toolbars use the page's surface color; ours uses the primary (blue) color instead
+// Material 3 toolbars use the page's surface color; ours uses the primary (blue) color instead, so its buttons and
+// icons switch from the primary color (invisible on blue) to white
 mat-toolbar {
   @include mat.toolbar-overrides(
     (
@@ -8,11 +9,33 @@ mat-toolbar {
       container-text-color: var(--mat-sys-on-primary),
     )
   );
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-on-primary),
+      text-state-layer-color: var(--mat-sys-on-primary),
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-primary),
+      state-layer-color: var(--mat-sys-on-primary),
+    )
+  );
+  gap: 8px;
 }
 
 .brand {
   color: inherit;
   text-decoration: none;
+}
+
+// Pushes everything after it to the right end of the toolbar
+.spacer {
+  flex: 1;
+}
+
+.username {
+  font: var(--mat-sys-body-large);
 }
 
 // The pages, centered, at most 1200px wide

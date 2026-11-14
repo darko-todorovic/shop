@@ -1,5 +1,12 @@
 <mat-toolbar>
   <a routerLink="/" class="brand">{{ title() }}</a>
+  <span class="spacer"></span>
+  @if (auth.loggedIn()) {
+    <span class="username">{{ auth.username() }}</span>
+    <button matButton (click)="auth.logout()">Log out</button>
+  } @else {
+    <button matButton (click)="login()">Log in</button>
+  }
 </mat-toolbar>
 
 <main>

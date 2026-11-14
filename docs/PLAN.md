@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.4
+**Current step:** 12.5
 
 ---
 
@@ -643,8 +643,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a details page (`/products/:id`), a category filter, a search box (signal forms); the category and the search text live in the URL too.
   Learn: route parameters, forms.
 
-- [ ] **12.4 Login with Keycloak**
-  Build: OIDC authorization code + PKCE with `keycloak-angular`; an interceptor that attaches the token; route guards.
+- [x] **12.4 Login with Keycloak**
+  Build: OIDC authorization code + PKCE with `keycloak-angular` (silent `check-sso` on startup); an interceptor that attaches the token to the gateway's API only; route guards; shop-web allows the redirect `http://localhost:4200/*`.
   Learn: how a single-page app logs in, token refresh.
 
 - [ ] **12.5 Cart page**

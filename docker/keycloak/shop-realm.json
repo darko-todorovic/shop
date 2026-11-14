@@ -938,7 +938,8 @@
       "clientAuthenticatorType": "client-secret",
       "redirectUris": [
         "http://localhost:9999/callback",
-        "http://localhost:8080/swagger-ui/oauth2-redirect.html"
+        "http://localhost:8080/swagger-ui/oauth2-redirect.html",
+        "http://localhost:4200/*"
       ],
       "webOrigins": [
         "+"
@@ -961,6 +962,7 @@
         "oauth2.jwt.authorization.grant.enabled": "false",
         "oauth2.device.authorization.grant.enabled": "false",
         "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+",
         "backchannel.logout.revoke.offline.tokens": "false",
         "dpop.bound.access.tokens": "false"
       },
