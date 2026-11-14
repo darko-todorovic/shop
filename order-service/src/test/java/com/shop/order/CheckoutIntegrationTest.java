@@ -249,12 +249,29 @@ class CheckoutIntegrationTest {
     @Test
     void aKeyWhoseCheckoutIsStillADraftIsAConflict() {
         UUID key = UUID.randomUUID();
-        orders.save(new Order("alice-id", key));
+        orders.save(new Order("alice-id", "alice@example.com", key));
 
         assertThat(checkout(key))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson().extractingPath("$.detail")
                 .isEqualTo("This checkout is still in progress, please wait a moment");
+
+        verifyNoInteractions(customerCart, stockReservations, paymentPages, orderEvents);
+    }
+
+    // The key of an attempt whose draft the clean-up has cancelled (step 9.3). Waiting will not help: that attempt is
+    // over, and nothing starts again with its key. The client checks out again with a new key
+    @Test
+    void aKeyWhoseCheckoutWasAbandonedIsAConflict() {
+        UUID key = UUID.randomUUID();
+        Order abandoned = new Order("alice-id", "alice@example.com", key);
+        abandoned.cancel();
+        orders.save(abandoned);
+
+        assertThat(checkout(key))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("This checkout did not go through and was cancelled, please check out again");
 
         verifyNoInteractions(customerCart, stockReservations, paymentPages, orderEvents);
     }

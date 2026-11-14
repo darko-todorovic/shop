@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 9.1
+**Current step:** 10.1
 
 ---
 
@@ -196,11 +196,14 @@ Each service has **its own copy** of the event classes it uses. There is no shar
 
 ```
 NEW ──stock reserved──► PENDING_PAYMENT ──PaymentSucceeded──► PAID
-                               │
-                               └──────PaymentFailed────────► CANCELLED
+ │                             │
+ │                             └──────PaymentFailed────────► CANCELLED
+ └──PaymentFailed, or abandoned (9.3)────────────────────────► CANCELLED
 ```
 
 `NEW` is a draft during checkout: saved, but its stock is not reserved yet. Customers never see it.
+An order exists for its customer from the moment it is placed (`placed_at`, set on `PENDING_PAYMENT`): a draft the clean-up cancels (9.3) was never placed, and "my orders" does not show it.
+`PAID` and `CANCELLED` are final. Any other change (paid after cancelled, cancelled after paid, …) is refused.
 
 ### Stock reservation status (in catalog)
 
@@ -569,27 +572,27 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 9: Completing the order flow (the saga)
 
-- [ ] **9.1 order reacts to payment events**
+- [x] **9.1 order reacts to payment events**
   Build: consume payment events → `PAID` or `CANCELLED`; publish `OrderPaid` / `OrderCancelled`.
   Learn: allowed status transitions (a state machine), choreography sagas.
 
-- [ ] **9.2 catalog confirms or releases stock**
+- [x] **9.2 catalog confirms or releases stock**
   Build: consume `OrderPaid` → confirm the reservation; `OrderCancelled` → release it; clear the cache.
   Learn: compensating actions.
 
-- [ ] **9.3 Clean up stale drafts**
+- [x] **9.3 Clean up stale drafts**
   Build: a `@Scheduled` job in order cancels drafts (`NEW`) older than 5 minutes and publishes `OrderCancelled`, so catalog releases whatever it may have reserved for them.
   Learn: reconciliation, why a timeout leaves the outcome unknown, compensating instead of retrying when the customer was already told "it did not work".
 
-- [ ] **9.4 notification-service + Mailpit**
+- [x] **9.4 notification-service + Mailpit**
   Build: Mailpit in compose; a new module (8085) with no database that consumes `OrderPaid` and sends an email with Spring Mail.
   Learn: two consumer groups receiving the same event, a service without a database.
 
-- [ ] **9.5 Walkthrough: a successful purchase**
+- [x] **9.5 Walkthrough: a successful purchase**
   Build: a full purchase script in `http/`.
   Learn: following one order through Eureka, Kafka UI, the databases, Mailpit and the Stripe dashboard.
 
-- [ ] **9.6 Walkthrough: failures**
+- [x] **9.6 Walkthrough: failures**
   Build: test an abandoned payment (expired session), out of stock, a service down during checkout, a consumer that is down (its messages wait in Kafka).
   Learn: eventual consistency, what the user sees in each case.
 

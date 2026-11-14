@@ -42,7 +42,7 @@ public class CheckoutService {
         this.orderEvents = orderEvents;
     }
 
-    public OrderResponse checkout(String customerId, UUID idempotencyKey) {
+    public OrderResponse checkout(String customerId, String customerEmail, UUID idempotencyKey) {
         // 0. Has this checkout attempt been here before? The client sends the same key again when it retries (its
         //    answer got lost, a double click), and the cart may still be full: it is emptied only when cart has
         //    handled OrderPlaced. So without this, every retry would place one more order
@@ -61,7 +61,7 @@ public class CheckoutService {
         // 2. A draft (NEW), saved at once (transaction 1: INSERT orders + order_item). From now on the checkout leaves
         //    a trace, and the order has the id that labels its reservation in catalog. The names and prices are
         //    copied: from here on, catalog's changes do not touch this order
-        Order order = new Order(customerId, idempotencyKey);
+        Order order = new Order(customerId, customerEmail, idempotencyKey);
         cart.items().forEach(line ->
                 order.addItem(line.productId(), line.name(), line.unitPrice(), line.quantity()));
         try {
@@ -116,12 +116,16 @@ public class CheckoutService {
 
     // This customer's earlier checkout with this key: none (empty), still a draft (the first request is running right
     // now, or it ended with a 503 and step 9.3 cleans that draft up; a second checkout for it could reserve the stock
-    // twice -> CheckoutInProgressException, 409), or already placed (the same answer as the first time: nothing is
-    // reserved or published again)
+    // twice -> CheckoutInProgressException, 409), a draft the clean-up has cancelled (that attempt is over for good;
+    // its key cannot start another one -> CheckoutAbandonedException, 409), or already placed (the same answer as the
+    // first time: nothing is reserved or published again)
     private Optional<OrderResponse> earlierAttempt(String customerId, UUID idempotencyKey) {
         Optional<Order> earlier = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
         if (earlier.isPresent() && earlier.get().getStatus() == OrderStatus.NEW) {
             throw new CheckoutInProgressException();
+        }
+        if (earlier.isPresent() && earlier.get().getPlacedAt() == null) {
+            throw new CheckoutAbandonedException();
         }
         return earlier.map(OrderResponse::from);
     }

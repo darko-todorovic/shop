@@ -86,6 +86,12 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- Spring for Apache Kafka + the Kafka client library: catalog reads order's events (OrderPaid, OrderCancelled) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
         <!-- ===== Only for tests (scope test: not inside the jar) ===== -->
         <!-- JUnit, AssertJ, Mockito + MockMvc for calling our controllers in tests -->
         <dependency>
@@ -109,6 +115,18 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Starts a real Kafka in Docker for the tests -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Awaitility: waits in a test until the listener has handled a message on its own thread -->
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

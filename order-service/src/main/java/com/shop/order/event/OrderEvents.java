@@ -4,14 +4,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
+
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 // Publishes order-service's events to Kafka. The only class that knows about Kafka: checkout just says "this
 // happened", the same way it uses CustomerCart and StockReservations without knowing about HTTP.
 //
-// An event that cannot be sent never fails the caller: by then the order is already placed (its stock reserved),
-// and a 500 would make the customer believe it was not, and try again. The event is lost instead, and logged.
-// Not losing it at all needs the transactional outbox (step 10.1)
+// Two ways to publish, because what caused the event can or cannot be repeated:
+// - OrderPlaced (publish): caused by a customer's HTTP request, which cannot be repeated for them. If the event
+//   cannot be sent, it never fails the caller: by then the order is already placed (its stock reserved), and a 500
+//   would make the customer believe it was not, and try again. The event is lost instead, and logged.
+// - OrderPaid, OrderCancelled (publishAndWait): caused by a Kafka message (payment's event), which CAN be repeated.
+//   So they wait until Kafka has confirmed them, and throw if it does not: the caller's transaction is rolled back,
+//   and the payment event is tried again later, like payment's own PaymentEvents does with Stripe's webhook.
+// Not losing an event at all needs the transactional outbox (step 10.1)
 @Component
 public class OrderEvents {
 
@@ -52,5 +62,31 @@ public class OrderEvents {
     private static void notSent(String orderId, Throwable failure) {
         log.error("OrderPlaced for order {} was not sent, so the customer's cart is not emptied: {}",
                 orderId, failure.getMessage());
+    }
+
+    public void publishAndWait(OrderPaid event) {
+        sendAndWait(TopicConfig.ORDERS_PAID, event.orderId(), event);
+    }
+
+    public void publishAndWait(OrderCancelled event) {
+        sendAndWait(TopicConfig.ORDERS_CANCELLED, event.orderId(), event);
+    }
+
+    // Key = the order's id, as for OrderPlaced. get() blocks the caller's thread (a Kafka consumer's, not a customer's)
+    // until Kafka has confirmed the message, for 5 seconds at most
+    private void sendAndWait(String topic, long orderId, Object event) {
+        try {
+            SendResult<String, Object> result =
+                    kafkaTemplate.send(topic, Long.toString(orderId), event).get(5, TimeUnit.SECONDS);
+            log.info("{} for order {} stored in {}-{} at offset {}", event.getClass().getSimpleName(), orderId,
+                    topic, result.getRecordMetadata().partition(), result.getRecordMetadata().offset());
+        } catch (KafkaException | ExecutionException | TimeoutException e) {
+            // send() itself gave up (Kafka was never reachable: max.block.ms), Kafka refused the event, or it did not
+            // confirm it within 5 seconds
+            throw new OrderEventNotPublishedException(topic + " for order " + orderId + " not confirmed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt(); // keep the "interrupted" flag for whoever stops this thread
+            throw new OrderEventNotPublishedException(topic + " for order " + orderId + " interrupted", e);
+        }
     }
 }

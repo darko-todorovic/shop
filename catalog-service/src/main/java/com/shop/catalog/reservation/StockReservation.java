@@ -49,6 +49,28 @@ public class StockReservation {
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
+    // The order is paid: the stock stays taken for good. It was already subtracted when it was reserved
+    void confirm() {
+        moveTo(ReservationStatus.CONFIRMED);
+    }
+
+    // The order is cancelled: the stock goes back to the product, available for other customers again.
+    // A COMPENSATING action: the reservation was committed long ago and cannot be rolled back, so a new change
+    // undoes its effect
+    void release() {
+        moveTo(ReservationStatus.RELEASED);
+        product.addStock(quantity);
+    }
+
+    // A change ReservationStatus does not allow fails loudly and changes nothing
+    private void moveTo(ReservationStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new IllegalStateException("Reservation " + id + " of order " + orderId + " cannot go from "
+                    + status + " to " + next);
+        }
+        status = next;
+    }
+
     public long getOrderId() {
         return orderId;
     }

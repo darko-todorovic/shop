@@ -12,7 +12,7 @@ The project is built step by step. The architecture, the decisions and every dev
 ## Infrastructure
 
 ```shell
-docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433, Redis on 6379, Kafka on 9092, Kafka UI on 8090, Keycloak on 8180)
+docker compose -f docker/compose.yml up -d     # start (Postgres on localhost:5433, Redis on 6379, Kafka on 9092, Kafka UI on 8090, Keycloak on 8180, Mailpit on 1025/8025)
 docker compose -f docker/compose.yml down      # stop, data is kept
 docker compose -f docker/compose.yml down -v   # stop and delete all data
 ```
@@ -66,6 +66,13 @@ docker exec shop-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-serv
 # How far a consumer group has read, and its lag (messages it has not read yet)
 docker exec shop-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group <group>
 ```
+
+## Mailpit
+
+A fake mail server: it accepts every email the services send (SMTP on `localhost:1025`, no login) and delivers none
+of them. Every email shows up at http://localhost:8025. notification-service sends the "order paid" emails there
+(to the address in the customer's Keycloak account: alice@example.com).
+The emails are kept in memory only: restarting the container empties the inbox.
 
 ## Stripe (test mode)
 
@@ -125,6 +132,7 @@ java -jar catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --spring.pro
 java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev         # port 8082
 java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
 java -jar payment-service/target/payment-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8084
+java -jar notification-service/target/notification-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev  # port 8085
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.

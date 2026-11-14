@@ -13,6 +13,8 @@ class TopicConfig {
 
     // One topic per event type (see PLAN.md). The publisher (step 7.2b) uses the same constant
     static final String ORDERS_PLACED = "orders.placed";
+    static final String ORDERS_PAID = "orders.paid";
+    static final String ORDERS_CANCELLED = "orders.cancelled";
 
     @Bean
     NewTopic ordersPlacedTopic() {
@@ -23,5 +25,16 @@ class TopicConfig {
                 // No .replicas(...): the broker's own default decides (default.replication.factor). That is 1 on
                 // our one-broker Kafka, and a production cluster sets 3 there, so this code fits both
                 .build();
+    }
+
+    // The same for the outcome of an order (step 9.1): read by catalog, and orders.paid by notification too
+    @Bean
+    NewTopic ordersPaidTopic() {
+        return TopicBuilder.name(ORDERS_PAID).partitions(3).build();
+    }
+
+    @Bean
+    NewTopic ordersCancelledTopic() {
+        return TopicBuilder.name(ORDERS_CANCELLED).partitions(3).build();
     }
 }

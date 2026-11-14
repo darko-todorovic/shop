@@ -132,9 +132,10 @@ class CheckoutApiIntegrationTest {
                          ],
                          "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_api"}
                         """);
-        // order's database: one order, placed
+        // order's database: one order, placed, with alice's email address from her token
         Order placed = theOnlyOrder();
         assertThat(placed.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(placed.getCustomerEmail()).isEqualTo("alice@example.com");
 
         // cart: asked with ALICE's token (relay)
         cart.verify(getRequestedFor(urlEqualTo("/cart"))

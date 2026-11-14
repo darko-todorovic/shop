@@ -22,17 +22,18 @@ public class OrderService {
     }
 
     // The client chooses the page and its size, never the sort: "my orders" is always newest first.
-    // Drafts (NEW) are left out: their stock is not reserved, so to the customer they are not orders yet
+    // Only placed orders: a draft (NEW) has no reserved stock and no payment page yet, so to the customer it is not an
+    // order yet; and a draft the clean-up cancelled (step 9.3) never became one: its customer got a 503
     public Page<OrderSummaryResponse> findMyOrders(String customerId, Pageable pageable) {
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), NEWEST_FIRST);
-        return orderRepository.findByCustomerIdAndStatusNot(customerId, OrderStatus.NEW, newestFirst)
+        return orderRepository.findByCustomerIdAndPlacedAtIsNotNull(customerId, newestFirst)
                 .map(OrderSummaryResponse::from);
     }
 
-    // The same answer for "does not exist", "belongs to someone else" and "is a draft": the caller learns nothing
-    // about other customers' orders, not even that they exist
+    // The same answer for "does not exist", "belongs to someone else" and "was never placed": the caller learns
+    // nothing about other customers' orders, not even that they exist
     public OrderResponse findMyOrder(String customerId, Long id) {
-        return orderRepository.findByIdAndCustomerIdAndStatusNot(id, customerId, OrderStatus.NEW)
+        return orderRepository.findByIdAndCustomerIdAndPlacedAtIsNotNull(id, customerId)
                 .map(OrderResponse::from)
                 .orElseThrow(() -> new OrderNotFoundException(id));
     }

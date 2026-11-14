@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -33,6 +34,9 @@ public class Order {
 
     private String customerId;
 
+    // Where the order confirmation goes (V7): copied from the customer's token at checkout. May be empty
+    private String customerEmail;
+
     // The client's key for this checkout attempt (Idempotency-Key header): the same key again finds this order
     // instead of placing another. Unique per customer in the database. Never changes (updatable = false)
     @Column(updatable = false)
@@ -47,10 +51,20 @@ public class Order {
 
     private Instant createdAt;
 
+    // When the draft became a real order (awaitPayment). Empty for drafts, also for a draft cancelled before it was
+    // placed: such an order never existed for its customer
+    private Instant placedAt;
+
     // The payment page from payment-service (Stripe's id for it, and where the customer pays). Empty for a draft
     private String paymentSessionId;
 
     private String checkoutUrl;
+
+    // Optimistic locking (V5): an UPDATE based on an old copy of this order fails with
+    // ObjectOptimisticLockingFailureException instead of overwriting a newer change (the clean-up job and the payment
+    // listener both cancelling one draft). Hibernate sets and raises it; our code never touches it
+    @Version
+    private long version;
 
     // One order has many items; OrderItem.order owns the foreign key (mappedBy).
     // cascade ALL: saving or deleting the order does the same to its items.
@@ -65,8 +79,9 @@ public class Order {
     }
 
     // Every order starts as a draft (NEW), without items
-    public Order(String customerId, UUID idempotencyKey) {
+    public Order(String customerId, String customerEmail, UUID idempotencyKey) {
         this.customerId = customerId;
+        this.customerEmail = customerEmail;
         this.idempotencyKey = idempotencyKey;
         this.status = OrderStatus.NEW;
         this.total = BigDecimal.ZERO.setScale(2); // 0.00, the same 2 decimals as the column
@@ -82,15 +97,33 @@ public class Order {
     }
 
     // catalog has reserved the stock and payment has created the page: the draft becomes a real order, waiting for
-    // its payment there. Only a draft can get there: called twice, or for a paid order, it is a bug, and it fails
-    // loudly
+    // its payment there
     public void awaitPayment(String paymentSessionId, String checkoutUrl) {
-        if (status != OrderStatus.NEW) {
-            throw new IllegalStateException("Order " + id + " is " + status + ", not NEW");
-        }
+        moveTo(OrderStatus.PENDING_PAYMENT);
         this.paymentSessionId = paymentSessionId;
         this.checkoutUrl = checkoutUrl;
-        status = OrderStatus.PENDING_PAYMENT;
+        this.placedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    // Stripe has confirmed the payment (payment-service's PaymentSucceeded event)
+    public void markPaid() {
+        moveTo(OrderStatus.PAID);
+    }
+
+    // The order will never be paid: its payment page expired (PaymentFailed), or it is a draft nobody finished
+    // (step 9.3). Its reserved stock is then released in catalog (step 9.2)
+    public void cancel() {
+        moveTo(OrderStatus.CANCELLED);
+    }
+
+    // Every change of status goes through here, so OrderStatus.canMoveTo is the one place that decides. A change it
+    // does not allow fails loudly and changes nothing: called by checkout it is a bug; caused by an event it means
+    // the event does not fit the order (paid after it was cancelled?), and someone has to look at it
+    private void moveTo(OrderStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new IllegalStateException("Order " + id + " cannot go from " + status + " to " + next);
+        }
+        status = next;
     }
 
     public Long getId() {
@@ -99,6 +132,10 @@ public class Order {
 
     public String getCustomerId() {
         return customerId;
+    }
+
+    public String getCustomerEmail() {
+        return customerEmail;
     }
 
     public UUID getIdempotencyKey() {
@@ -111,6 +148,10 @@ public class Order {
 
     public BigDecimal getTotal() {
         return total;
+    }
+
+    public Instant getPlacedAt() {
+        return placedAt;
     }
 
     public Instant getCreatedAt() {

@@ -55,7 +55,9 @@ public class OrderController {
                                                   // The client's key for this checkout attempt, the same on every
                                                   // retry of it. Required: missing, or not a UUID -> 400
                                                   @RequestHeader("Idempotency-Key") UUID idempotencyKey) {
-        OrderResponse order = checkoutService.checkout(token.getSubject(), idempotencyKey);
+        // The customer's email address comes from the token too (Keycloak adds it with the "email" scope)
+        OrderResponse order = checkoutService.checkout(token.getSubject(), token.getClaimAsString("email"),
+                idempotencyKey);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(order.id())

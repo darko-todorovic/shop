@@ -2,7 +2,8 @@ package com.shop.order.event;
 
 import com.shop.order.IntegrationTest;
 import org.apache.kafka.clients.admin.TopicDescription;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaAdmin;
 
@@ -16,9 +17,11 @@ class TopicConfigIntegrationTest {
     @Autowired
     KafkaAdmin kafkaAdmin;
 
-    @Test
-    void ordersPlacedIsCreatedAtStartupWithThreePartitions() {
-        TopicDescription topic = kafkaAdmin.describeTopics(TopicConfig.ORDERS_PLACED).get(TopicConfig.ORDERS_PLACED);
+    // Once per topic order publishes to
+    @ParameterizedTest
+    @ValueSource(strings = {TopicConfig.ORDERS_PLACED, TopicConfig.ORDERS_PAID, TopicConfig.ORDERS_CANCELLED})
+    void isCreatedAtStartupWithThreePartitions(String topicName) {
+        TopicDescription topic = kafkaAdmin.describeTopics(topicName).get(topicName);
 
         assertThat(topic.partitions()).hasSize(3);
     }
