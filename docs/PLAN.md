@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.7
+**Current step:** 12.8
 
 ---
 
@@ -655,8 +655,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: "Checkout" on the cart page (`POST /orders` with an `Idempotency-Key`, the same key again only after no answer at all); redirect to Stripe; the order page (`/orders/:id`) is where Stripe returns (`?payment=success|cancelled`, the return URLs in `config-repo` point to :4200), with "Pay now" while the order waits for its payment.
   Learn: redirect-based payment flows.
 
-- [ ] **12.7 My orders**
-  Build: an order list and details page; the status refreshes until `PAID`.
+- [x] **12.7 My orders**
+  Build: an order list (a Material table, paged, the page in the URL) and details page; after `?payment=success` the status refreshes every 3 seconds until it is no longer `PENDING_PAYMENT`.
   Learn: showing eventual consistency in a UI.
 
 - [ ] **12.8 Admin pages**

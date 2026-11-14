@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatBadge } from '@angular/material/badge';
-import { MatButton, MatIconAnchor } from '@angular/material/button';
+import { MatAnchor, MatButton, MatIconAnchor } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatToolbar } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -10,7 +10,7 @@ import { CartStore } from './cart/cart-store';
 // The shell around every page: the toolbar (the shop's name, the cart, and who is logged in), and below it
 // <router-outlet />, where the router shows the page that matches the URL
 @Component({
-  imports: [MatBadge, MatButton, MatIcon, MatIconAnchor, MatToolbar, RouterLink, RouterOutlet],
+  imports: [MatAnchor, MatBadge, MatButton, MatIcon, MatIconAnchor, MatToolbar, RouterLink, RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',

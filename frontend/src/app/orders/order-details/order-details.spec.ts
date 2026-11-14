@@ -5,20 +5,25 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import Keycloak from 'keycloak-js';
 import { routerProviders } from '../../app.config';
 import { Order } from '../order';
+import { STATUS_REFRESH_INTERVAL } from './order-details';
 
 const ORDERS = 'http://localhost:8080/api/orders';
 
 // The order page through the app's router (its guard sees a logged-in fake Keycloak), with a fake backend
 describe('OrderDetails', () => {
   let httpTesting: HttpTestingController;
+  // Long by default, so no test asks again unless it wants to; read when the page is created
+  let refreshInterval = 60_000;
 
   beforeEach(() => {
+    refreshInterval = 60_000;
     TestBed.configureTestingModule({
       providers: [
         routerProviders,
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Keycloak, useValue: { authenticated: true, realmAccess: { roles: ['customer'] } } },
+        { provide: STATUS_REFRESH_INTERVAL, useFactory: () => refreshInterval },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -72,6 +77,34 @@ describe('OrderDetails', () => {
 
     expect(text(harness)).toContain('This order does not exist');
   });
+
+  it('while it waits for the confirmation, it asks again until the order is paid', async () => {
+    refreshInterval = 20;
+    const harness = await RouterTestingHarness.create('/orders/5?payment=success');
+    TestBed.tick();
+    httpTesting.expectOne(`${ORDERS}/5`).flush(order('PENDING_PAYMENT', 'https://checkout.stripe.com/c/pay/cs_1'));
+
+    // Asked again: still waiting
+    (await askedAgain()).flush(order('PENDING_PAYMENT', 'https://checkout.stripe.com/c/pay/cs_1'));
+    // Asked again: paid now
+    (await askedAgain()).flush(order('PAID', null));
+
+    await vi.waitFor(() => expect(text(harness)).toContain('Thank you for your order'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    httpTesting.expectNone(`${ORDERS}/5`); // paid: no more questions
+  });
+
+  it('without a payment to confirm, it does not ask again', async () => {
+    refreshInterval = 20;
+    await openPage('/orders/5', order('PENDING_PAYMENT', 'https://checkout.stripe.com/c/pay/cs_1'));
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    httpTesting.expectNone(`${ORDERS}/5`);
+  });
+
+  function askedAgain() {
+    return vi.waitFor(() => httpTesting.expectOne(`${ORDERS}/5`));
+  }
 
   async function openPage(url: string, answer: Order): Promise<RouterTestingHarness> {
     const harness = await RouterTestingHarness.create(url);

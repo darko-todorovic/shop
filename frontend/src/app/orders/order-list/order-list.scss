@@ -1,0 +1,16 @@
+// The table and its paginator share one width
+.orders {
+  max-width: 800px;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+.amount {
+  text-align: right;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

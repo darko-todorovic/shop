@@ -8,6 +8,7 @@
         shopping_cart
       </mat-icon>
     </a>
+    <a matButton routerLink="/orders">My orders</a>
     <span class="username">{{ auth.username() }}</span>
     <button matButton (click)="auth.logout()">Log out</button>
   } @else {

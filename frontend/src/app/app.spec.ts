@@ -63,6 +63,8 @@ describe('App', () => {
 
     expect(toolbar.textContent).toContain('alice');
     expect(toolbar.querySelector('a[aria-label="Cart"]')?.getAttribute('href')).toBe('/cart');
+    const myOrders = [...toolbar.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'My orders');
+    expect(myOrders?.getAttribute('href')).toBe('/orders');
     button(toolbar, 'Log out').click();
     expect(auth.logout).toHaveBeenCalled();
     expect(toolbar.textContent).not.toContain('Log in');

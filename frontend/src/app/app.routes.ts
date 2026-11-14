@@ -28,6 +28,12 @@ export const routes: Routes = [
     loadComponent: () => import('./cart/cart-page/cart-page').then((m) => m.CartPage),
     title: 'Cart · Shop',
   },
+  {
+    path: 'orders',
+    canActivate: [loggedInGuard],
+    loadComponent: () => import('./orders/order-list/order-list').then((m) => m.OrderList),
+    title: 'My orders · Shop',
+  },
   // One order; also where Stripe sends the customer back after the payment page
   {
     path: 'orders/:id',
