@@ -1,0 +1,26 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--mat-sys-primary);
+}
+
+mat-card {
+  max-width: 640px;
+}
+
+h1 {
+  margin: 0;
+}
+
+.price {
+  font: var(--mat-sys-headline-small);
+}
+
+.few-left {
+  color: var(--mat-sys-tertiary);
+}
+
+.out-of-stock,
+.error {
+  color: var(--mat-sys-error);
+}

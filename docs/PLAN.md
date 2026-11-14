@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.1
+**Current step:** 13.1 (optional)
 
 ---
 
@@ -48,7 +48,7 @@ The project builds and runs at the end of every step.
 | Git | Step 0.1 | Installed |
 | Docker Desktop | Step 0.2 | Installed. Start it manually before working |
 | Stripe account (free) + Stripe CLI | Phase 8 | Test mode only, no real money |
-| Node.js + npm (through nvm) | Phase 12 | **Global npm is currently broken.** Fix it before Phase 12 with `nvm install 24` and `nvm use 24` |
+| Node.js + npm (through nvm) | Phase 12 | Node 24.22.3 with npm 11.19.1, installed with `nvm install 24` |
 
 > The **ticketing** project's Docker containers use some of the same ports (Postgres 5433, for example). Stop them before starting this project's containers.
 
@@ -353,6 +353,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | Services share no code | Small pieces such as the Keycloak role converter and event records are copied into each service. A shared library would tie every service to one release: a change in it means rebuilding and redeploying all of them together |
 | Single currency (EUR), `BigDecimal` | Keeps the money logic simple. Stripe gets cents |
 | Angular frontend last | The API is complete and stable before the UI is built on top of it |
+| Angular Material only, no Tailwind | One styling system to learn. Material already has the components a shop needs (toolbar, card, paginator, form field, table, dialog, snackbar); page layout is a few lines of plain CSS per component |
 
 ---
 
@@ -630,38 +631,36 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 12: Angular frontend
 
-Before starting: fix Node/npm (`nvm install 24`, `nvm use 24`).
-
-- [ ] **12.1 Angular project**
-  Build: an Angular app in `frontend/`, dev server on :4200. Choose a UI library (ticketing used Angular Material + Tailwind).
+- [x] **12.1 Angular project**
+  Build: an Angular app in `frontend/` (Angular 22: standalone, zoneless, Vitest), dev server on :4200; Angular Material with a toolbar around the pages.
   Learn: the Angular CLI, project structure, standalone components, signals.
 
-- [ ] **12.2 Product list**
-  Build: a product service with `HttpClient`, routing, a product list page with paging.
+- [x] **12.2 Product list**
+  Build: a product service with `httpResource`, routing (the page loaded lazily), a product list page with paging; the page number lives in the URL (`?page=1&size=12`).
   Learn: components, routing, calling an API.
 
-- [ ] **12.3 Product details, filter, search**
-  Build: a details page, a category filter, a search box.
+- [x] **12.3 Product details, filter, search**
+  Build: a details page (`/products/:id`), a category filter, a search box (signal forms); the category and the search text live in the URL too.
   Learn: route parameters, forms.
 
-- [ ] **12.4 Login with Keycloak**
-  Build: OIDC authorization code + PKCE with `keycloak-angular`; an interceptor that attaches the token; route guards.
+- [x] **12.4 Login with Keycloak**
+  Build: OIDC authorization code + PKCE with `keycloak-angular` (silent `check-sso` on startup); an interceptor that attaches the token to the gateway's API only; route guards; shop-web allows the redirect `http://localhost:4200/*`.
   Learn: how a single-page app logs in, token refresh.
 
-- [ ] **12.5 Cart page**
-  Build: view and change the cart.
+- [x] **12.5 Cart page**
+  Build: view and change the cart; "Add to cart" on the product page; the cart's size as a badge in the toolbar (one `CartStore` shared by all three).
   Learn: shared state between components.
 
-- [ ] **12.6 Checkout**
-  Build: redirect to Stripe; success and cancel pages (the Stripe return URLs in `config-repo` point to :4200).
+- [x] **12.6 Checkout**
+  Build: "Checkout" on the cart page (`POST /orders` with an `Idempotency-Key`, the same key again only after no answer at all); redirect to Stripe; the order page (`/orders/:id`) is where Stripe returns (`?payment=success|cancelled`, the return URLs in `config-repo` point to :4200), with "Pay now" while the order waits for its payment.
   Learn: redirect-based payment flows.
 
-- [ ] **12.7 My orders**
-  Build: an order list and details page; the status refreshes until `PAID`.
+- [x] **12.7 My orders**
+  Build: an order list (a Material table, paged, the page in the URL) and details page; after `?payment=success` the status refreshes every 3 seconds until it is no longer `PENDING_PAYMENT`.
   Learn: showing eventual consistency in a UI.
 
-- [ ] **12.8 Admin pages**
-  Build: product and category management, visible only to `admin`.
+- [x] **12.8 Admin pages**
+  Build: product and category management (a signal form with validation for products), visible only to `admin`; the cart and "My orders" only for `customer` (bob is only an admin).
   Learn: role-based UI, guards.
 
 ### Phase 13 (optional): Several machines

@@ -1,0 +1,39 @@
+<a routerLink="/products" class="back">← All products</a>
+
+@if (product.hasValue()) {
+  @let item = product.value();
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title><h1>{{ item.name }}</h1></mat-card-title>
+      <mat-card-subtitle>{{ item.category.name }}</mat-card-subtitle>
+    </mat-card-header>
+    <mat-card-content>
+      <p>{{ item.description }}</p>
+      <p class="price">{{ item.price | currency: 'EUR' }}</p>
+      @if (item.stock === 0) {
+        <p class="out-of-stock">Out of stock</p>
+      } @else if (item.stock <= 5) {
+        <p class="few-left">Only {{ item.stock }} left</p>
+      } @else {
+        <p>In stock</p>
+      }
+      @if (inCart() > 0) {
+        <p>{{ inCart() }} in your cart</p>
+      }
+    </mat-card-content>
+    <!-- Visitors can log in to buy; of the logged-in users, only customers have a cart -->
+    @if (!auth.loggedIn() || auth.isCustomer()) {
+      <mat-card-actions>
+        <button matButton="filled" [disabled]="item.stock === 0 || adding()" (click)="addToCart()">
+          {{ auth.loggedIn() ? 'Add to cart' : 'Log in to buy' }}
+        </button>
+      </mat-card-actions>
+    }
+  </mat-card>
+} @else if (notFound()) {
+  <p>This product does not exist (any more).</p>
+} @else if (product.error()) {
+  <p class="error">The product could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading the product…</p>
+}

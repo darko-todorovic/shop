@@ -1,0 +1,31 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--mat-sys-primary);
+}
+
+// One field under the other, at most 640px wide; price and stock side by side
+form {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+
+  mat-form-field {
+    flex: 1;
+  }
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

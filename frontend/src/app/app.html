@@ -1,0 +1,27 @@
+<mat-toolbar>
+  <a routerLink="/" class="brand">{{ title() }}</a>
+  <span class="spacer"></span>
+  @if (auth.loggedIn()) {
+    <!-- Role-based UI: each user sees only what their role can use -->
+    @if (auth.isCustomer()) {
+      <!-- The badge shows the store's count; it changes as soon as any page changes the cart -->
+      <a matIconButton routerLink="/cart" aria-label="Cart">
+        <mat-icon [matBadge]="cart.count()" [matBadgeHidden]="cart.count() === 0">
+          shopping_cart
+        </mat-icon>
+      </a>
+      <a matButton routerLink="/orders">My orders</a>
+    }
+    @if (auth.isAdmin()) {
+      <a matButton routerLink="/admin/products">Admin</a>
+    }
+    <span class="username">{{ auth.username() }}</span>
+    <button matButton (click)="auth.logout()">Log out</button>
+  } @else {
+    <button matButton (click)="login()">Log in</button>
+  }
+</mat-toolbar>
+
+<main>
+  <router-outlet />
+</main>

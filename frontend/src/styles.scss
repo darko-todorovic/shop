@@ -1,0 +1,25 @@
+// Global styles. Angular Material's theme: mat.theme() turns the palettes into CSS variables (--mat-sys-primary,
+// --mat-sys-surface, ...) that every Material component, and our own styles, read their colors and fonts from
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+body {
+  // Light theme only. `light dark` would follow the operating system's setting
+  color-scheme: light;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+}

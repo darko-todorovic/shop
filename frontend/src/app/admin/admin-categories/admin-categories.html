@@ -1,0 +1,39 @@
+<nav class="admin-nav">
+  <a routerLink="/admin/products">Products</a>
+  <a routerLink="/admin/categories" class="current">Categories</a>
+</nav>
+
+<h1>Categories</h1>
+
+<form [formRoot]="form" class="add">
+  <mat-form-field appearance="outline">
+    <mat-label>New category</mat-label>
+    <input matInput [formField]="form.name" />
+    @if (nameError(); as error) {
+      <mat-error>{{ error }}</mat-error>
+    }
+  </mat-form-field>
+  <button matButton="filled" type="submit">Add</button>
+</form>
+
+@if (categories.hasValue()) {
+  <ul class="categories">
+    @for (category of categories.value(); track category.id) {
+      <li>
+        <span>{{ category.name }}</span>
+        <button matIconButton (click)="rename(category)" [attr.aria-label]="'Rename ' + category.name">
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button matIconButton (click)="delete(category)" [attr.aria-label]="'Delete ' + category.name">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </li>
+    } @empty {
+      <li>No categories yet.</li>
+    }
+  </ul>
+} @else if (categories.error()) {
+  <p class="error">The categories could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading categories…</p>
+}

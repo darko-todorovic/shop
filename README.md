@@ -45,6 +45,7 @@ The details, decisions and every development step: [docs/PLAN.md](docs/PLAN.md).
 - JDK 25
 - Docker Desktop
 - For payments: a Stripe account in test mode and the Stripe CLI (see "Stripe (test mode)" below)
+- For the frontend: Node.js 24 with npm
 
 ## Infrastructure
 
@@ -204,6 +205,22 @@ order at the top). Each service describes its own API (`/v3/api-docs`); the gate
 `/api/docs/<service>`. "Try it out" sends the requests through the gateway. "Authorize" logs in with Keycloak
 (alice / alice for cart and order, bob / bob to change the catalog).
 
+## Frontend
+
+The Angular app is in `frontend/` (details in [frontend/README.md](frontend/README.md)). It calls the API through
+the gateway, so start the backend first.
+
+```shell
+cd frontend
+npm install      # the first time, and after package.json changes
+npm start        # http://localhost:4200
+```
+
+Anyone can browse the products. "Log in" goes to Keycloak: `alice` / `alice` is a customer (cart, checkout with
+Stripe's test card `4242 4242 4242 4242`, "My orders"), `bob` / `bob` an admin ("Admin": products and categories).
+Payments need `stripe listen` running, like in the `.http` walkthrough; without it an order waits for its payment
+until the Stripe page expires.
+
 ## Build
 
 ```shell
@@ -227,6 +244,7 @@ Spring test contexts (and their containers) are kept at a time (`spring.test.con
 | The order stays `PENDING_PAYMENT` after paying | Stripe's webhook did not arrive. Is `stripe listen` running? Does its window show `<-- [200]`? A `[400]` means `STRIPE_WEBHOOK_SECRET` is not the secret `stripe listen` prints: set it, restart IntelliJ **completely**, then resend the missed event (`stripe events list`, `stripe events resend evt_...`). |
 | No email | Emails go to Mailpit (http://localhost:8025), never to a real inbox. Is notification-service running? If not, `OrderPaid` waits in Kafka (Kafka UI: consumer group `notification-service` has a lag) and the email goes out when it starts. Restarting Mailpit empties it. |
 | An event seems to get lost | Kafka UI: the dead letter topic `<topic>.<group>.DLT` holds what a consumer could never handle, with the reason in its headers. In order's or payment's database, `outbox_event` rows with an empty `published_at` are waiting for Kafka. |
+| Angular app: "Invalid parameter: redirect_uri" after "Log in" | Your Keycloak container was created before step 12.4. Add `http://localhost:4200/*` in the admin console (Clients, shop-web, Valid redirect URIs), or recreate the container as below. |
 | Swagger UI: "Invalid parameter: redirect_uri" | Your Keycloak container was created before step 11.3. Add `http://localhost:8080/swagger-ui/oauth2-redirect.html` in the admin console (Clients, shop-web, Valid redirect URIs), or recreate the container (`docker compose -f docker/compose.yml up -d --force-recreate keycloak`; users created in the console are lost). |
 | Every token is rejected after recreating Keycloak | A new container has new signing keys: log in again. |
 | Docker Desktop: "Unexpected WSL error" | WSL itself is stuck (often a half-finished WSL update). Use Restart (not Shut down: Fast Startup keeps the stuck state), then in an admin terminal `wsl --update`. |

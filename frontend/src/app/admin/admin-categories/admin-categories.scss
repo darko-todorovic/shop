@@ -1,0 +1,46 @@
+.admin-nav {
+  display: flex;
+  gap: 16px;
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+
+  .current {
+    font-weight: 500;
+    text-decoration: none;
+  }
+}
+
+// The box and its button on one line; the button lines up with the box, not with its error below
+.add {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 480px;
+
+  mat-form-field {
+    flex: 1;
+  }
+
+  button {
+    margin-top: 8px;
+  }
+}
+
+.categories {
+  list-style: none;
+  padding: 0;
+  max-width: 480px;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 1fr 48px 48px;
+  align-items: center;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

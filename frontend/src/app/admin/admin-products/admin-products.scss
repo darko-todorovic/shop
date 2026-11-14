@@ -1,0 +1,32 @@
+.admin-nav {
+  display: flex;
+  gap: 16px;
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+
+  .current {
+    font-weight: 500;
+    text-decoration: none;
+  }
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.number {
+  text-align: right;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

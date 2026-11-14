@@ -1,0 +1,45 @@
+<h1>Your cart</h1>
+
+@if (store.cart(); as cart) {
+  @if (cart.items.length > 0) {
+    <ul class="lines">
+      @for (item of cart.items; track item.productId) {
+        <li>
+          <a class="name" [routerLink]="['/products', item.productId]">{{ item.name }}</a>
+          <span class="unit-price">{{ item.unitPrice | currency: 'EUR' }}</span>
+          <span class="quantity">
+            <!-- Quantity 0 removes the product (cart-service's rule) -->
+            <button matIconButton [disabled]="busy()" (click)="setQuantity(item.productId, item.quantity - 1)"
+                    [attr.aria-label]="'One less ' + item.name">
+              <mat-icon>remove</mat-icon>
+            </button>
+            <span class="count">{{ item.quantity }}</span>
+            <!-- cart-service accepts at most 99 -->
+            <button matIconButton [disabled]="busy() || item.quantity >= 99"
+                    (click)="setQuantity(item.productId, item.quantity + 1)" [attr.aria-label]="'One more ' + item.name">
+              <mat-icon>add</mat-icon>
+            </button>
+          </span>
+          <span class="line-total">{{ item.lineTotal | currency: 'EUR' }}</span>
+          <button matIconButton [disabled]="busy()" (click)="setQuantity(item.productId, 0)"
+                  [attr.aria-label]="'Remove ' + item.name">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </li>
+      }
+    </ul>
+    <p class="total">Total: <strong>{{ cart.total | currency: 'EUR' }}</strong></p>
+    <div class="checkout">
+      @if (checkoutError(); as error) {
+        <p class="error">{{ error }}</p>
+      }
+      <button matButton="filled" [disabled]="busy()" (click)="checkout(cart)">Checkout</button>
+    </div>
+  } @else {
+    <p>Your cart is empty. <a routerLink="/products">Find something you like</a>.</p>
+  }
+} @else if (store.loadFailed()) {
+  <p class="error">Your cart could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading your cart…</p>
+}
