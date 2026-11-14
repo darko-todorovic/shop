@@ -1,0 +1,23 @@
+@use '@angular/material' as mat;
+
+// Material 3 toolbars use the page's surface color; ours uses the primary (blue) color instead
+mat-toolbar {
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--mat-sys-primary),
+      container-text-color: var(--mat-sys-on-primary),
+    )
+  );
+}
+
+.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+// The pages, centered, at most 1200px wide
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}

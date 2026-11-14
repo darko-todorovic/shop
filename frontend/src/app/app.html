@@ -1,3 +1,7 @@
-<h1>{{ title() }}</h1>
+<mat-toolbar>
+  <a routerLink="/" class="brand">{{ title() }}</a>
+</mat-toolbar>
 
-<router-outlet />
+<main>
+  <router-outlet />
+</main>

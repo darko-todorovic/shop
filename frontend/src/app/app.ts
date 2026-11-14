@@ -1,8 +1,11 @@
 import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { MatToolbar } from '@angular/material/toolbar';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
+// The shell around every page: the toolbar, and below it <router-outlet />, where the router shows the page that
+// matches the URL (the routes come in 12.2)
 @Component({
-  imports: [RouterOutlet],
+  imports: [MatToolbar, RouterLink, RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',

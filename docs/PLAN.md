@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.1
+**Current step:** 12.2
 
 ---
 
@@ -48,7 +48,7 @@ The project builds and runs at the end of every step.
 | Git | Step 0.1 | Installed |
 | Docker Desktop | Step 0.2 | Installed. Start it manually before working |
 | Stripe account (free) + Stripe CLI | Phase 8 | Test mode only, no real money |
-| Node.js + npm (through nvm) | Phase 12 | **Global npm is currently broken.** Fix it before Phase 12 with `nvm install 24` and `nvm use 24` |
+| Node.js + npm (through nvm) | Phase 12 | Node 24.22.3 with npm 11.19.1, installed with `nvm install 24` |
 
 > The **ticketing** project's Docker containers use some of the same ports (Postgres 5433, for example). Stop them before starting this project's containers.
 
@@ -353,6 +353,7 @@ catalog-service/src/main/java/com/shop/catalog/
 | Services share no code | Small pieces such as the Keycloak role converter and event records are copied into each service. A shared library would tie every service to one release: a change in it means rebuilding and redeploying all of them together |
 | Single currency (EUR), `BigDecimal` | Keeps the money logic simple. Stripe gets cents |
 | Angular frontend last | The API is complete and stable before the UI is built on top of it |
+| Angular Material only, no Tailwind | One styling system to learn. Material already has the components a shop needs (toolbar, card, paginator, form field, table, dialog, snackbar); page layout is a few lines of plain CSS per component |
 
 ---
 
@@ -630,10 +631,8 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 12: Angular frontend
 
-Before starting: fix Node/npm (`nvm install 24`, `nvm use 24`).
-
-- [ ] **12.1 Angular project**
-  Build: an Angular app in `frontend/`, dev server on :4200. Choose a UI library (ticketing used Angular Material + Tailwind).
+- [x] **12.1 Angular project**
+  Build: an Angular app in `frontend/` (Angular 22: standalone, zoneless, Vitest), dev server on :4200; Angular Material with a toolbar around the pages.
   Learn: the Angular CLI, project structure, standalone components, signals.
 
 - [ ] **12.2 Product list**
