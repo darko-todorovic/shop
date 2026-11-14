@@ -65,9 +65,23 @@ describe('App', () => {
     expect(toolbar.querySelector('a[aria-label="Cart"]')?.getAttribute('href')).toBe('/cart');
     const myOrders = [...toolbar.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'My orders');
     expect(myOrders?.getAttribute('href')).toBe('/orders');
+    expect(toolbar.textContent).not.toContain('Admin');
     button(toolbar, 'Log out').click();
     expect(auth.logout).toHaveBeenCalled();
     expect(toolbar.textContent).not.toContain('Log in');
+  });
+
+  it('shows an admin (bob: no customer role) the admin pages, and no cart or orders', async () => {
+    auth.roles.set(['admin']);
+    auth.loggedIn.set(true);
+    auth.username.set('bob');
+    const toolbar = await render();
+
+    const admin = [...toolbar.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Admin');
+    expect(admin?.getAttribute('href')).toBe('/admin/products');
+    expect(toolbar.querySelector('a[aria-label="Cart"]')).toBeNull();
+    expect(toolbar.textContent).not.toContain('My orders');
+    httpTesting.expectNone('http://localhost:8080/api/cart'); // only customers have a cart
   });
 
   async function render(): Promise<HTMLElement> {

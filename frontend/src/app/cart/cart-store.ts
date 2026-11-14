@@ -25,9 +25,10 @@ export class CartStore {
   readonly loadFailed = signal(false);
 
   constructor() {
-    // An effect runs now, and again whenever a signal it read changes: here, at every login and logout
+    // An effect runs now, and again whenever a signal it read changes: here, at every login and logout. Only
+    // customers have a cart (cart-service answers 403 to anyone else)
     effect(() => {
-      if (this.auth.loggedIn()) {
+      if (this.auth.isCustomer()) {
         this.load();
       } else {
         this.state.set(undefined);

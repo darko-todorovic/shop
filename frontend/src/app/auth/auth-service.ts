@@ -20,11 +20,15 @@ export class AuthService {
     this.keycloakEvent();
     return this.keycloak.tokenParsed?.['preferred_username'] as string | undefined;
   });
-  // Only to show or hide the admin pages: the services check the role in the token again on every request
-  readonly isAdmin = computed(() => {
+  // Roles only show or hide parts of the UI: the services check the role in the token again on every request.
+  // A customer has a cart and orders; an admin manages the catalog (bob is only an admin)
+  readonly isCustomer = computed(() => this.hasRole('customer'));
+  readonly isAdmin = computed(() => this.hasRole('admin'));
+
+  private hasRole(role: string): boolean {
     this.keycloakEvent();
-    return this.keycloak.authenticated === true && this.keycloak.hasRealmRole('admin');
-  });
+    return this.keycloak.authenticated === true && this.keycloak.hasRealmRole(role);
+  }
 
   // To Keycloak's login page; back to `returnTo` (a URL in this app) afterwards
   login(returnTo = '/'): Promise<void> {

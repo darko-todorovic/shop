@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.8
+**Current step:** 13.1 (optional)
 
 ---
 
@@ -659,8 +659,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: an order list (a Material table, paged, the page in the URL) and details page; after `?payment=success` the status refreshes every 3 seconds until it is no longer `PENDING_PAYMENT`.
   Learn: showing eventual consistency in a UI.
 
-- [ ] **12.8 Admin pages**
-  Build: product and category management, visible only to `admin`.
+- [x] **12.8 Admin pages**
+  Build: product and category management (a signal form with validation for products), visible only to `admin`; the cart and "My orders" only for `customer` (bob is only an admin).
   Learn: role-based UI, guards.
 
 ### Phase 13 (optional): Several machines

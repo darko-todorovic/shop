@@ -41,16 +41,18 @@ describe('AuthService', () => {
     expect(auth.username()).toBeUndefined();
     expect(auth.isAdmin()).toBe(false);
 
-    logIn('bob', ['customer', 'admin']);
+    logIn('bob', ['admin']);
 
     expect(auth.loggedIn()).toBe(true);
     expect(auth.username()).toBe('bob');
     expect(auth.isAdmin()).toBe(true);
+    expect(auth.isCustomer()).toBe(false);
   });
 
   it('a customer is not an admin', () => {
     logIn('alice', ['customer']);
 
+    expect(auth.isCustomer()).toBe(true);
     expect(auth.isAdmin()).toBe(false);
   });
 

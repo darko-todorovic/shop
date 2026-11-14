@@ -216,6 +216,11 @@ npm install      # the first time, and after package.json changes
 npm start        # http://localhost:4200
 ```
 
+Anyone can browse the products. "Log in" goes to Keycloak: `alice` / `alice` is a customer (cart, checkout with
+Stripe's test card `4242 4242 4242 4242`, "My orders"), `bob` / `bob` an admin ("Admin": products and categories).
+Payments need `stripe listen` running, like in the `.http` walkthrough; without it an order waits for its payment
+until the Stripe page expires.
+
 ## Build
 
 ```shell

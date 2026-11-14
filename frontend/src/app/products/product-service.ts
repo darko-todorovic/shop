@@ -1,5 +1,6 @@
-import { httpResource } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Page } from '../shared/page';
 import { Product } from './product';
@@ -13,10 +14,20 @@ export interface ProductSearch {
   q?: string;
 }
 
+// What an admin sends to create or replace a product (catalog's ProductRequest)
+export interface ProductRequest {
+  name: string;
+  description: string | null;
+  price: number;
+  stock: number;
+  categoryId: number;
+}
+
 // Talks to catalog's product API through the gateway. providedIn 'root': one instance for the whole app, created the
 // first time a component asks for it
 @Injectable({ providedIn: 'root' })
 export class ProductService {
+  private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/products`;
 
   // A page of products (sorted by name, catalog's default), as a resource: it sends GET /api/products?page=..&size=..
@@ -38,8 +49,25 @@ export class ProductService {
     });
   }
 
-  // One product, loaded again whenever the id changes. A product that does not exist fails with 404
-  findById(id: () => number) {
-    return httpResource<Product>(() => `${this.url}/${id()}`);
+  // One product, loaded again whenever the id changes. A product that does not exist fails with 404. No id (a new
+  // product in the admin form): no request, the resource stays empty
+  findById(id: () => number | undefined) {
+    return httpResource<Product>(() => {
+      const productId = id();
+      return productId === undefined ? undefined : `${this.url}/${productId}`;
+    });
+  }
+
+  // The admin's changes (catalog checks the admin role in the token). Promises: one request each, when called
+  create(product: ProductRequest): Promise<Product> {
+    return firstValueFrom(this.http.post<Product>(this.url, product));
+  }
+
+  update(id: number, product: ProductRequest): Promise<Product> {
+    return firstValueFrom(this.http.put<Product>(`${this.url}/${id}`, product));
+  }
+
+  delete(id: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.url}/${id}`));
   }
 }

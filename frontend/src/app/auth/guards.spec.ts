@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot, UrlTree } from '@angular/router';
 import Keycloak from 'keycloak-js';
-import { adminGuard, loggedInGuard } from './guards';
+import { adminGuard, customerGuard } from './guards';
 
 // The guards over a fake keycloak-js, called the way the router calls them
 describe('guards', () => {
@@ -22,16 +22,24 @@ describe('guards', () => {
     });
   });
 
-  describe('loggedInGuard', () => {
-    it('lets a logged-in user in', async () => {
-      keycloak.authenticated = true;
+  describe('customerGuard', () => {
+    it('lets a customer in', async () => {
+      Object.assign(keycloak, { authenticated: true, realmAccess: { roles: ['customer'] } });
 
-      expect(await run(loggedInGuard)).toBe(true);
+      expect(await run(customerGuard)).toBe(true);
       expect(keycloak.login).not.toHaveBeenCalled();
     });
 
-    it("sends anyone else to Keycloak's login, with a way back to the page they wanted", async () => {
-      expect(await run(loggedInGuard)).toBe(false);
+    it('sends a logged-in user without the customer role (an admin) to the product list', async () => {
+      Object.assign(keycloak, { authenticated: true, realmAccess: { roles: ['admin'] } });
+
+      const result = await run(customerGuard);
+
+      expect(result instanceof UrlTree && result.toString()).toBe('/products');
+    });
+
+    it("sends someone who is not logged in to Keycloak's login, with a way back to the page they wanted", async () => {
+      expect(await run(customerGuard)).toBe(false);
       expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/cart` });
     });
   });
@@ -57,7 +65,7 @@ describe('guards', () => {
     });
   });
 
-  function run(guard: typeof loggedInGuard) {
+  function run(guard: typeof customerGuard) {
     return TestBed.runInInjectionContext(() => guard(route, state)) as Promise<boolean | UrlTree>;
   }
 });

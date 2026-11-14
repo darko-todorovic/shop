@@ -9,3 +9,11 @@ export function hasStatus(error: unknown, status: number): boolean {
 export function problemDetail(error: unknown): string | undefined {
   return error instanceof HttpErrorResponse ? error.error?.detail : undefined;
 }
+
+// A 400 from catalog lists the fields it refused: "errors": [{"field": "price", "message": "must be ..."}]
+export function invalidFields(error: unknown): string[] {
+  if (!(error instanceof HttpErrorResponse) || !Array.isArray(error.error?.errors)) {
+    return [];
+  }
+  return error.error.errors.map((e: { field: string; message: string }) => `${e.field} ${e.message}`);
+}

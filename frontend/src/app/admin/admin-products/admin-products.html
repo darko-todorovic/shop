@@ -1,0 +1,58 @@
+<nav class="admin-nav">
+  <a routerLink="/admin/products" class="current">Products</a>
+  <a routerLink="/admin/categories">Categories</a>
+</nav>
+
+<div class="heading">
+  <h1>Products</h1>
+  <a matButton="filled" routerLink="/admin/products/new">New product</a>
+</div>
+
+@if (products.hasValue()) {
+  @let result = products.value();
+  <table mat-table [dataSource]="result.content">
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>Name</th>
+      <td mat-cell *matCellDef="let product">{{ product.name }}</td>
+    </ng-container>
+    <ng-container matColumnDef="category">
+      <th mat-header-cell *matHeaderCellDef>Category</th>
+      <td mat-cell *matCellDef="let product">{{ product.category.name }}</td>
+    </ng-container>
+    <ng-container matColumnDef="price">
+      <th mat-header-cell *matHeaderCellDef class="number">Price</th>
+      <td mat-cell *matCellDef="let product" class="number">{{ product.price | currency: 'EUR' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="stock">
+      <th mat-header-cell *matHeaderCellDef class="number">Stock</th>
+      <td mat-cell *matCellDef="let product" class="number">{{ product.stock }}</td>
+    </ng-container>
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef></th>
+      <td mat-cell *matCellDef="let product" class="actions">
+        <a matIconButton [routerLink]="['/admin/products', product.id]" [attr.aria-label]="'Edit ' + product.name">
+          <mat-icon>edit</mat-icon>
+        </a>
+        <button matIconButton (click)="delete(product)" [attr.aria-label]="'Delete ' + product.name">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let product; columns: columns"></tr>
+  </table>
+
+  <mat-paginator
+    [length]="result.page.totalElements"
+    [pageIndex]="result.page.number"
+    [pageSize]="result.page.size"
+    [pageSizeOptions]="[20, 50, 100]"
+    (page)="changePage($event)"
+    aria-label="Choose a page of products"
+  />
+} @else if (products.error()) {
+  <p class="error">The products could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading products…</p>
+}
