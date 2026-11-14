@@ -123,6 +123,13 @@
             <artifactId>wiremock-standalone</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Awaitility: waits in a test until something that happens on another thread has happened (the outbox relay
+             has sent an event), checking again and again, instead of a fixed Thread.sleep -->
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

@@ -79,8 +79,10 @@ class OutboxRelayIntegrationTest {
             transaction.executeWithoutResult(status -> orderEvents.publish(
                     new OrderCancelled(UUID.randomUUID(), Instant.now(), orderId, "abandoned")));
 
-            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(log.getOut())
-                    .contains("(orders.cancelled for order " + key + ") not confirmed by Kafka"));
+            // The relay tries, fails, and tries AGAIN: it never gives the event up, and never marks it unconfirmed
+            String notConfirmed = "(orders.cancelled for order " + key + ") not confirmed by Kafka";
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(log.getOut().lines()
+                    .filter(line -> line.contains(notConfirmed)).count()).isGreaterThanOrEqualTo(2));
             assertThat(outbox.findByMessageKeyOrderById(key)).singleElement()
                     .satisfies(event -> assertThat(event.getPublishedAt()).isNull());
         } finally {
