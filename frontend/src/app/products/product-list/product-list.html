@@ -1,0 +1,31 @@
+<h1>Products</h1>
+
+<!-- A resource is in one of three situations: it has the answer, it failed, or it is still loading -->
+@if (products.hasValue()) {
+  <div class="products">
+    <!-- track: how Angular recognizes the same product between two renders, so it reuses its card -->
+    @for (product of products.value().content; track product.id) {
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>{{ product.name }}</mat-card-title>
+          <mat-card-subtitle>{{ product.category.name }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <p>{{ product.description }}</p>
+        </mat-card-content>
+        <mat-card-footer>
+          <span class="price">{{ product.price | currency: 'EUR' }}</span>
+          @if (product.stock === 0) {
+            <span class="out-of-stock">Out of stock</span>
+          }
+        </mat-card-footer>
+      </mat-card>
+    } @empty {
+      <p>No products yet.</p>
+    }
+  </div>
+} @else if (products.error()) {
+  <p class="error">The products could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading products…</p>
+}

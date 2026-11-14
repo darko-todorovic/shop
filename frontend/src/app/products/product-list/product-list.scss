@@ -1,0 +1,24 @@
+// As many 240px+ columns as fit the width; the cards in one row share the row's height
+.products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+// The footer sits at the bottom of the card, however long the description is
+mat-card-footer {
+  margin-top: auto;
+  padding: 0 16px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.price {
+  font: var(--mat-sys-title-medium);
+}
+
+.out-of-stock,
+.error {
+  color: var(--mat-sys-error);
+}
