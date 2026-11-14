@@ -1,0 +1,143 @@
+# What happens when something goes wrong (step 9.6): four cases, A to D, each on its own. Choose the "local"
+# environment, log in as the customer, and run each case top to bottom. The same setup as purchase.http: everything
+# running, and stripe listen too. Each case says what the customer sees, and where to watch the rest happen.
+#
+# The common thread is EVENTUAL CONSISTENCY: no transaction spans the services, so for a while they disagree (the
+# order is cancelled, but catalog still holds its stock; the order is paid, but no email has gone out yet). Kafka
+# keeps every event until its consumer has handled it, so they always agree in the end.
+
+### ===== A. An abandoned payment: the customer never pays =====
+# Stripe expires the page after 31 minutes. The CLI makes that happen at once
+
+### A1. Clean Code into the cart, and remember its stock
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
+### A2. Check out. Do NOT pay: make the page expire instead, with the command from the Response handler tab
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: {{$random.uuid}}
+
+> {%
+    client.global.set("expiredOrderId", response.body.id);
+    const session = response.body.checkoutUrl.match(/cs_test_[A-Za-z0-9]+/)[0];
+    client.log("Order " + response.body.id + " waits for its payment. Expire its page now, in cmd:");
+    client.log("  stripe checkout sessions expire " + session);
+%}
+
+### A3. After the expire command: Stripe -> checkout.session.expired -> payment FAILED -> payments.failed ->
+# order CANCELLED -> orders.cancelled -> catalog releases the stock.
+# order's log: "Order N is CANCELLED: its payment failed (expired)"; catalog's: "Stock of order N released".
+# What the customer sees: the order in "my orders" as CANCELLED (it was placed, then not paid), without a link to pay
+GET {{order}}/orders/{{expiredOrderId}}
+Authorization: Bearer {{$auth.token("customer")}}
+
+> {%
+    client.test("the unpaid order is cancelled", () =>
+        client.assert(response.body.status === "CANCELLED", "still " + response.body.status));
+%}
+
+### ===== B. Out of stock =====
+
+### B1. Refactoring has 0 in stock. cart accepts it (it only checks that the product exists)...
+PUT {{cart}}/cart/items/7
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
+### B2. ...but checkout does not: catalog reserves all or nothing. 409 with the "shortages", the draft is deleted,
+# nothing is reserved, nothing is published, and the cart stays as it was, so the customer can fix it
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: {{$random.uuid}}
+
+> {%
+    client.test("409 with what is missing", () => {
+        client.assert(response.status === 409, "status " + response.status);
+        client.assert(response.body.shortages[0].productId === 7);
+        client.assert(response.body.shortages[0].available === 0);
+    });
+%}
+
+### B3. Take Refactoring out of the cart again
+DELETE {{cart}}/cart/items/7
+Authorization: Bearer {{$auth.token("customer")}}
+
+### ===== C. A service is down during checkout =====
+# payment is stopped AFTER catalog has reserved the stock: the outcome is unknown, so order keeps the draft (NEW)
+# and answers 503. Five minutes later the clean-up job cancels the draft, and catalog releases the stock.
+# The key is fixed, so the retries in C4 and C6 belong to the same attempt. For another run of this case, change
+# its last digit in C3, C4 and C6
+
+### C1. Clean Code into the cart
+PUT {{cart}}/cart/items/1
+Authorization: Bearer {{$auth.token("customer")}}
+Content-Type: application/json
+
+{
+  "quantity": 1
+}
+
+### C2. Clean Code's stock before the checkout
+GET {{catalog}}/products/1
+
+> {% client.global.set("stockBeforeC", response.body.stock); %}
+
+### C3. NOW STOP payment-service in IntelliJ, then check out -> 503 "Checkout is temporarily unavailable"
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: 5d0e9b7a-1c2f-4e3d-8a6b-000000000961
+
+> {%
+    client.test("503: checkout did not go through", () => client.assert(response.status === 503, "status " + response.status));
+%}
+
+### C4. The customer tries again with the same key: 409 "still in progress". The draft exists, and its stock is held:
+# Clean Code shows one less (C5). In order's database: select id, status from orders order by id desc limit 1 -> NEW
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: 5d0e9b7a-1c2f-4e3d-8a6b-000000000961
+
+### C5. One piece is held for a draft nobody will ever pay. Start payment-service again now (the customer's cart
+# still has Clean Code: no OrderPlaced, so cart removed nothing)
+GET {{catalog}}/products/1
+
+> {%
+    const before = client.global.get("stockBeforeC");
+    client.log("Clean Code: " + before + " before, " + response.body.stock + " now");
+%}
+
+### C6. Wait 5 to 6 minutes. order's log: "Draft order N from ... was never finished: cancelled";
+# catalog's: "Received OrderCancelled ... (abandoned)", "Stock of order N released".
+# The same key now: 409 "did not go through and was cancelled, please check out again" (the customer never saw this
+# order: it is not in "my orders"). Clean Code's stock is back to what C2 showed
+POST {{order}}/orders
+Authorization: Bearer {{$auth.token("customer")}}
+Idempotency-Key: 5d0e9b7a-1c2f-4e3d-8a6b-000000000961
+
+### C7. The stock is back
+GET {{catalog}}/products/1
+
+> {%
+    client.test("the draft's stock is released", () =>
+        client.assert(response.body.stock === Number(client.global.get("stockBeforeC"))));
+%}
+
+### ===== D. A consumer is down: its events wait in Kafka =====
+# STOP notification-service in IntelliJ first. Then buy something: run purchase.http (steps 2 to 6 and pay).
+# The order becomes PAID and catalog confirms its stock, but no email goes out: nobody reads orders.paid in the group
+# notification-service. Kafka UI (http://localhost:8090) -> Consumers -> notification-service: lag 1 on orders.paid.
+# catalog-service, reading the same topic in its own group, has lag 0: the two groups do not affect each other.
+# Kafka keeps the event (retention: 7 days). START notification-service again: it continues from its committed
+# offset, sends the email, and its lag drops to 0.
+
+### D1. After notification is back: the newest email is the confirmation of the order paid while it was down
+GET {{mailpit}}/api/v1/messages?limit=3

@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 9.6
+**Current step:** 10.1
 
 ---
 
@@ -592,7 +592,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a full purchase script in `http/`.
   Learn: following one order through Eureka, Kafka UI, the databases, Mailpit and the Stripe dashboard.
 
-- [ ] **9.6 Walkthrough: failures**
+- [x] **9.6 Walkthrough: failures**
   Build: test an abandoned payment (expired session), out of stock, a service down during checkout, a consumer that is down (its messages wait in Kafka).
   Learn: eventual consistency, what the user sees in each case.
 
