@@ -1,4 +1,6 @@
 # catalog-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# Since step 11.1 every request goes through the gateway: {{catalog}} is http://localhost:8080/api, and the gateway
+# forwards it to catalog-service. {{catalogService}} reaches the service directly (actuator, internal endpoints).
 # Reading is public. Creating, changing and deleting need the admin role: when IntelliJ asks you to log in, use bob/bob.
 # Logged in as alice instead? Those requests return 403.
 
@@ -127,12 +129,13 @@ Content-Type: application/json
 }
 
 ### ===== Internal: stock reservations (step 6.4). Only for other services, never routed by the gateway =====
+# So these go to catalog directly ({{catalogService}}): through the gateway they are a 404
 # These requests log in as order-service itself: the "order-service" login in http-client.env.json uses the client
 # credentials grant (client id + secret), so no login window opens. Its token has the realm role "service".
 
 ### Reserve 1 Clean Code (product 1) for order 1000 -> 200. Clean Code's stock goes down by 1 and stays down until
 # reservations can be released (Phase 9). Send it again: nothing more is reserved, the same order counts only once
-POST {{catalog}}/internal/stock-reservations
+POST {{catalogService}}/internal/stock-reservations
 Authorization: Bearer {{$auth.token("order-service")}}
 Content-Type: application/json
 
@@ -143,7 +146,7 @@ Content-Type: application/json
 
 ### Refactoring (product 7) is out of stock -> 409 listing the missing products. Nothing is reserved, not even
 # the Clean Code that is in stock: all or nothing
-POST {{catalog}}/internal/stock-reservations
+POST {{catalogService}}/internal/stock-reservations
 Authorization: Bearer {{$auth.token("order-service")}}
 Content-Type: application/json
 
@@ -153,7 +156,7 @@ Content-Type: application/json
 }
 
 ### The same as a person: bob (admin) -> 403. /internal/** needs the role "service", which no user has
-POST {{catalog}}/internal/stock-reservations
+POST {{catalogService}}/internal/stock-reservations
 Authorization: Bearer {{$auth.token("shop-web")}}
 Content-Type: application/json
 

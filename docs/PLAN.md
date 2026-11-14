@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 11.1
+**Current step:** 11.2
 
 ---
 
@@ -616,8 +616,8 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 11: Gateway and docs
 
-- [ ] **11.1 Spring Cloud Gateway**
-  Build: `gateway` module (:8080), routes `/api/catalog/**` → `lb://catalog-service`, etc.; `.http` files switch to the gateway.
+- [x] **11.1 Spring Cloud Gateway**
+  Build: `gateway` module (:8080), routes by resource (`/api/products/**` → `lb://catalog-service`, `/api/cart/**`, `/api/orders/**`); `.http` files switch to the gateway.
   Learn: edge services, route predicates and filters, finding services through Eureka.
 
 - [ ] **11.2 Gateway security and CORS**

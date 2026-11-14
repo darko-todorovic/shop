@@ -118,6 +118,7 @@ Start in this order:
    `./config-repo`. Check what a service gets with http://localhost:8888/catalog-service/dev.
 2. **eureka-server** (8761): the registry where the services sign in. Dashboard: http://localhost:8761
 3. The services.
+4. **gateway** (8080): the single entry point; every request from outside goes through it (see below).
 
 Run each service with the `dev` profile (the IntelliJ run configurations in `.run/` already do this).
 It gives the service the addresses of the local infrastructure (`config-repo/*-dev.properties`), and catalog
@@ -133,11 +134,23 @@ java -jar cart-service/target/cart-service-0.0.1-SNAPSHOT.jar --spring.profiles.
 java -jar order-service/target/order-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev       # port 8083
 java -jar payment-service/target/payment-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev   # port 8084
 java -jar notification-service/target/notification-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev  # port 8085
+java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev                            # port 8080, last
 ```
 
 Services call each other by name (cart calls `http://catalog-service`); Eureka knows where the instances run.
 To see load balancing, start a second catalog: the run configuration "catalog-service (2nd instance, 8091)", or
 `--server.port=8091` from a terminal. Cart's calls then alternate between the two.
+
+The **gateway** (http://localhost:8080) is the single entry point for clients. It finds the services through Eureka and
+forwards by path, without the `/api` prefix:
+
+| Path | Service |
+|---|---|
+| `/api/products/**`, `/api/categories/**` | catalog-service |
+| `/api/cart/**` | cart-service |
+| `/api/orders/**` | order-service |
+
+Anything else, `/internal/**` included, is a 404 at the gateway. Services call each other directly, not through it.
 
 Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order requests log in as `alice`
 (customer), catalog changes as `bob` (admin).

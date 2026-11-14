@@ -59,6 +59,25 @@ class CatalogApiIntegrationTest {
                 .extractingPath("$.category.name").isEqualTo("Books");
     }
 
+    // Behind the gateway (step 11.1): the gateway tells catalog where the request really went (X-Forwarded-*), and the
+    // Location points there, so the client follows it through the gateway again, not to catalog's own address
+    @Test
+    void behindTheGatewayTheLocationPointsToTheGateway() {
+        MvcTestResult created = mvc.post().uri("/products")
+                .with(withRole("admin"))
+                .header("X-Forwarded-Proto", "http")
+                .header("X-Forwarded-Host", "localhost:8080")
+                .header("X-Forwarded-Prefix", "/api")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "Clean Code", "price": 39.90, "stock": 10, "categoryId": %d}
+                        """.formatted(books.getId()))
+                .exchange();
+
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        assertThat(created.getResponse().getHeader("Location")).matches("http://localhost:8080/api/products/\\d+");
+    }
+
     @Test
     void invalidProductIsRejectedWithTheListOfInvalidFields() {
         assertThat(mvc.post().uri("/products")
