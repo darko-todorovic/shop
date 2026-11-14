@@ -39,6 +39,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Swagger UI, one page for the API of every service behind the gateway (step 11.3). The gateway fetches each
+             service's description (/v3/api-docs) through a route. No version here: it comes from the root pom.xml -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
         <!-- Spring Security + checking JWT access tokens from Keycloak ("OAuth2 resource server"), like every service:
              the gateway checks the token before it forwards a request (step 11.2) -->
         <dependency>

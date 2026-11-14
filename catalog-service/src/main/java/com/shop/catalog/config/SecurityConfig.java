@@ -19,8 +19,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Anyone may browse the catalog, without logging in
                         .requestMatchers(HttpMethod.GET, "/products/**", "/categories/**").permitAll()
-                        // The API documentation is public too
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
+                        // The API description is public too (the gateway's Swagger UI reads it, step 11.3)
+                        .requestMatchers("/v3/api-docs/**").permitAll()
                         // Spring Boot's error page, used when an error happens outside our controllers
                         .requestMatchers("/error").permitAll()
                         // Internal endpoints for other services (stock reservations). Only service accounts have the

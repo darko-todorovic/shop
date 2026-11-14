@@ -59,6 +59,13 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- OpenAPI description generated from our code (/v3/api-docs), shown in the gateway's Swagger UI (step 11.3).
+             No version here: it comes from the root pom.xml -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+        </dependency>
+
         <!-- RestClient + HTTP service clients (@HttpExchange interfaces): order calls cart-service over HTTP -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

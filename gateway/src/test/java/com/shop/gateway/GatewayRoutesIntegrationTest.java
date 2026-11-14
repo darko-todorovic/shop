@@ -159,6 +159,27 @@ class GatewayRoutesIntegrationTest {
         order.verify(0, anyRequestedFor(anyUrl()));
     }
 
+    // Swagger UI (step 11.3): the page and its settings come from the gateway itself, without a token. Its list names
+    // the three services' descriptions, and each one is fetched through a route from the service's /v3/api-docs
+    @Test
+    void oneSwaggerUiShowsTheApiOfEveryService() {
+        catalog.stubFor(get("/v3/api-docs").willReturn(okJson("{\"openapi\": \"3.1.0\", \"info\": {\"title\": \"Catalog API\"}}")));
+
+        assertThat(mvc.get().uri("/swagger-ui/index.html")).hasStatusOk();
+        assertThat(mvc.get().uri("/v3/api-docs/swagger-config"))
+                .hasStatusOk()
+                .bodyJson().isLenientlyEqualTo("""
+                        {"urls": [{"name": "catalog", "url": "/api/docs/catalog"},
+                                  {"name": "cart", "url": "/api/docs/cart"},
+                                  {"name": "order", "url": "/api/docs/order"}]}
+                        """);
+        assertThat(mvc.get().uri("/api/docs/catalog"))
+                .hasStatusOk()
+                .bodyJson().extractingPath("$.info.title").isEqualTo("Catalog API");
+
+        catalog.verify(getRequestedFor(urlEqualTo("/v3/api-docs")));
+    }
+
     @Test
     void aPathNoRouteKnowsIsA404() {
         assertThat(mvc.get().uri("/api/payments").header("Authorization", TestTokens.ALICE))

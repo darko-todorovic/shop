@@ -139,6 +139,8 @@ class CatalogApiIntegrationTest {
         assertThat(docs).hasStatusOk();
         assertThat(docs).bodyJson().extractingPath("$.info.title").isEqualTo("Catalog API");
         assertThat(docs).bodyJson().extractingPath("$.components.securitySchemes.keycloak.type").isEqualTo("oauth2");
+        // "Try it out" goes through the gateway (step 11.3)
+        assertThat(docs).bodyJson().extractingPath("$.servers[0].url").isEqualTo("/api");
     }
 
     @Test

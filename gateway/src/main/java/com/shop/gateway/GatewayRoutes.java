@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.ServerResponse;
 
+import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.setPath;
 import static org.springframework.cloud.gateway.server.mvc.filter.BeforeFilterFunctions.stripPrefix;
 import static org.springframework.cloud.gateway.server.mvc.filter.LoadBalancerFilterFunctions.lb;
 import static org.springframework.cloud.gateway.server.mvc.handler.GatewayRouterFunctions.route;
@@ -53,6 +54,23 @@ class GatewayRoutes {
                 .route(path("/api/orders/**"), http())
                 .before(stripPrefix(1))
                 .filter(lb("order-service"))
+                .build();
+    }
+
+    // The services' API descriptions, for the gateway's Swagger UI (step 11.3): /api/docs/catalog is catalog-service's
+    // /v3/api-docs, and so on. setPath replaces the whole path (stripPrefix would leave "/docs/catalog")
+    @Bean
+    RouterFunction<ServerResponse> apiDocsRoutes() {
+        return apiDocs("catalog", "catalog-service")
+                .and(apiDocs("cart", "cart-service"))
+                .and(apiDocs("order", "order-service"));
+    }
+
+    private static RouterFunction<ServerResponse> apiDocs(String name, String service) {
+        return route(name + "-api-docs")
+                .GET("/api/docs/" + name, http())
+                .before(setPath("/v3/api-docs"))
+                .filter(lb(service))
                 .build();
     }
 }

@@ -53,7 +53,13 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Our own version entry: services add springdoc without a version and get this one -->
+            <!-- Our own version entries: modules add springdoc without a version and get these. "-api": a service's
+                 description as JSON (/v3/api-docs), no web page. "-ui": the same plus Swagger UI (the gateway, step 11.3) -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>

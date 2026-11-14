@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 11.3
+**Current step:** 12.1
 
 ---
 
@@ -624,7 +624,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: JWT check at the gateway; CORS for `http://localhost:4200`; `/internal/**` never routed.
   Learn: defense in depth, not exposing internal APIs.
 
-- [ ] **11.3 Combined API docs + README**
+- [x] **11.3 Combined API docs + README**
   Build: one Swagger UI in the gateway for all services; `README.md` with the architecture, startup order and troubleshooting.
   Learn: documenting a system for other developers.
 

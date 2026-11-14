@@ -4,10 +4,47 @@ An e-commerce learning project built from Spring Boot microservices, with Kafka,
 
 The project is built step by step. The architecture, the decisions and every development step are in [docs/PLAN.md](docs/PLAN.md).
 
+## Architecture
+
+```
+  .http files, browser, Angular app (localhost:4200)
+              │  http://localhost:8080/api/...
+              ▼
+  gateway :8080 ── checks the token, CORS, Swagger UI, routes by path (finds the services in Eureka)
+     │
+     ├─ /api/products, /api/categories ─► catalog :8081   Postgres "catalog" + Redis cache
+     ├─ /api/cart ──────────────────────► cart    :8082   Redis
+     └─ /api/orders ────────────────────► order   :8083   Postgres "orders"
+                                           │ REST (its own token): cart, catalog /internal, payment /internal
+                                           ▼
+                                         payment :8084   Postgres "payments" ◄── Stripe webhooks (stripe listen)
+                                         notification :8085 (no database) ──SMTP──► Mailpit
+
+  Around them: config-server :8888 (settings from config-repo/), eureka-server :8761 (who runs where),
+  Keycloak :8180 (logins and tokens), Kafka :9092 (events), Mailpit :8025 (emails)
+```
+
+A purchase, from the services' point of view (a choreography saga: every service reacts to events, nobody steers):
+
+1. **Checkout** (`POST /api/orders`): order reads the cart, saves a draft, has catalog reserve the stock, gets a
+   Stripe payment page from payment, and publishes `OrderPlaced`. cart then removes the ordered products.
+2. **Paid**: Stripe tells payment (webhook), payment publishes `PaymentSucceeded`, order becomes `PAID` and publishes
+   `OrderPaid`. catalog confirms the stock, notification emails the customer.
+3. **Not paid**: the page expires after 31 minutes, payment publishes `PaymentFailed`, order becomes `CANCELLED` and
+   publishes `OrderCancelled`, catalog gives the stock back. A checkout that broke off half-way (503) leaves a draft
+   that order cancels after 5 minutes, with the same `OrderCancelled`.
+
+What keeps it reliable: events are written in the same database transaction as the change they report and sent by
+a relay (transactional outbox, in order and payment); consumers remember the events they handled (`processed_event`,
+in order and catalog), so a repeat changes nothing; messages that can never work go to a dead letter topic
+(`<topic>.<consumer group>.DLT`); order's calls to catalog and payment have a retry and a circuit breaker.
+The details, decisions and every development step: [docs/PLAN.md](docs/PLAN.md).
+
 ## Requirements
 
 - JDK 25
 - Docker Desktop
+- For payments: a Stripe account in test mode and the Stripe CLI (see "Stripe (test mode)" below)
 
 ## Infrastructure
 
@@ -157,7 +194,15 @@ categories gets through (401 otherwise). Roles stay the services' business. Brow
 `http://localhost:4200` (the Angular app, CORS); the allowed origins are in `config-repo/gateway-dev.properties`.
 
 Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order requests log in as `alice`
-(customer), catalog changes as `bob` (admin).
+(customer), catalog changes as `bob` (admin). `http/purchase.http` follows one order through every service,
+`http/failures.http` shows what happens when something goes wrong.
+
+## API documentation
+
+One Swagger UI for the whole API, in the gateway: http://localhost:8080/swagger-ui.html (choose catalog, cart or
+order at the top). Each service describes its own API (`/v3/api-docs`); the gateway fetches the descriptions through
+`/api/docs/<service>`. "Try it out" sends the requests through the gateway. "Authorize" logs in with Keycloak
+(alice / alice for cart and order, bob / bob to change the catalog).
 
 ## Build
 
@@ -166,6 +211,23 @@ Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order
 mvnw.cmd verify      # Windows Command Prompt / PowerShell
 ```
 
-The tests start their own PostgreSQL in Docker (Testcontainers), so Docker must be running.
-They never touch the database from `docker/compose.yml`. They do not need config-server either: they read
-`config-repo/` directly (see `src/test/resources/config/application.properties` in each service).
+The tests start their own Postgres, Redis, Kafka and Mailpit in Docker (Testcontainers), so Docker must be running.
+They never touch the containers from `docker/compose.yml`. They do not need config-server either: they read
+`config-repo/` directly (see `src/test/resources/config/application.properties` in each module). At most three
+Spring test contexts (and their containers) are kept at a time (`spring.test.context.cache.maxSize` in the root
+`pom.xml`), so Docker is not overloaded.
+
+## Troubleshooting
+
+| What you see | Why, and what to do |
+|---|---|
+| A service stops at startup: `Could not locate PropertySource` | config-server is not running. Start it first, from the project folder (it reads `./config-repo`). |
+| 503 "temporarily unavailable" right after starting a service | Eureka does not know the new instance yet (up to about 30 s), or order's circuit breaker is open (its log: `Circuit breaker ... CLOSED to OPEN`; it tries again after 10 s). |
+| 401 from the gateway | No token, or an expired one: log in again (`{{$auth.token(...)}}` in the `.http` files does it). 404: no route for that path (only `/api/products`, `/api/categories`, `/api/cart`, `/api/orders`). |
+| The order stays `PENDING_PAYMENT` after paying | Stripe's webhook did not arrive. Is `stripe listen` running? Does its window show `<-- [200]`? A `[400]` means `STRIPE_WEBHOOK_SECRET` is not the secret `stripe listen` prints: set it, restart IntelliJ **completely**, then resend the missed event (`stripe events list`, `stripe events resend evt_...`). |
+| No email | Emails go to Mailpit (http://localhost:8025), never to a real inbox. Is notification-service running? If not, `OrderPaid` waits in Kafka (Kafka UI: consumer group `notification-service` has a lag) and the email goes out when it starts. Restarting Mailpit empties it. |
+| An event seems to get lost | Kafka UI: the dead letter topic `<topic>.<group>.DLT` holds what a consumer could never handle, with the reason in its headers. In order's or payment's database, `outbox_event` rows with an empty `published_at` are waiting for Kafka. |
+| Swagger UI: "Invalid parameter: redirect_uri" | Your Keycloak container was created before step 11.3. Add `http://localhost:8080/swagger-ui/oauth2-redirect.html` in the admin console (Clients, shop-web, Valid redirect URIs), or recreate the container (`docker compose -f docker/compose.yml up -d --force-recreate keycloak`; users created in the console are lost). |
+| Every token is rejected after recreating Keycloak | A new container has new signing keys: log in again. |
+| Docker Desktop: "Unexpected WSL error" | WSL itself is stuck (often a half-finished WSL update). Use Restart (not Shut down: Fast Startup keeps the stuck state), then in an admin terminal `wsl --update`. |
+| Tests fail with "Timed out waiting for ..." for a container | Docker is overloaded or slow: close other containers, or restart Docker Desktop, and run the tests again. |

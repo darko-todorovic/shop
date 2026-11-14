@@ -31,6 +31,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Reading the catalog is public, like in catalog-service itself
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**").permitAll()
+                        // The API documentation (step 11.3): Swagger UI's page, its settings (/v3/api-docs/...), and
+                        // the services' descriptions it fetches. Trying an operation out still needs a token
+                        .requestMatchers(HttpMethod.GET, "/api/docs/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // "Is the gateway running?" may be asked by anyone; the other management endpoints by admins
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/actuator/**").hasRole("admin")
