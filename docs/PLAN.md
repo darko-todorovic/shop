@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.3
+**Current step:** 12.4
 
 ---
 
@@ -639,8 +639,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: a product service with `httpResource`, routing (the page loaded lazily), a product list page with paging; the page number lives in the URL (`?page=1&size=12`).
   Learn: components, routing, calling an API.
 
-- [ ] **12.3 Product details, filter, search**
-  Build: a details page, a category filter, a search box.
+- [x] **12.3 Product details, filter, search**
+  Build: a details page (`/products/:id`), a category filter, a search box (signal forms); the category and the search text live in the URL too.
   Learn: route parameters, forms.
 
 - [ ] **12.4 Login with Keycloak**

@@ -1,8 +1,37 @@
+// The search box takes the free width, the category list a fixed one; on a narrow screen they go below each other
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.search {
+  flex: 1 1 280px;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.category {
+  flex: 0 1 240px;
+}
+
 // As many 240px+ columns as fit the width; the cards in one row share the row's height
 .products {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px;
+}
+
+mat-card-title a {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 // The footer sits at the bottom of the card, however long the description is

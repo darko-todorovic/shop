@@ -13,6 +13,13 @@ export const routes: Routes = [
     loadComponent: () => import('./products/product-list/product-list').then((m) => m.ProductList),
     title: 'Products · Shop',
   },
+  // :id is a route parameter: /products/7 opens this page with id "7"
+  {
+    path: 'products/:id',
+    loadComponent: () =>
+      import('./products/product-details/product-details').then((m) => m.ProductDetails),
+    title: 'Product · Shop',
+  },
   // Any other URL: back to the product list
   { path: '**', redirectTo: 'products' },
 ];

@@ -1,5 +1,35 @@
 <h1>Products</h1>
 
+<div class="filters">
+  <!-- formRoot: on Enter, the form runs its submission action instead of reloading the page -->
+  <form [formRoot]="searchForm" class="search">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Search by name</mat-label>
+      <input matInput [formField]="searchForm.q" />
+      <button matIconButton matSuffix type="submit" aria-label="Search">
+        <mat-icon>search</mat-icon>
+      </button>
+      @if (q()) {
+        <button matIconButton matSuffix type="button" aria-label="Clear the search" (click)="show({ q: null, page: null })">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+  </form>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="category">
+    <mat-label>Category</mat-label>
+    <mat-select [value]="categoryId() ?? null" (selectionChange)="chooseCategory($event.value)">
+      <mat-option [value]="null">All categories</mat-option>
+      @if (categories.hasValue()) {
+        @for (category of categories.value(); track category.id) {
+          <mat-option [value]="category.id">{{ category.name }}</mat-option>
+        }
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
 <!-- A resource is in one of three situations: it has the answer, it failed, or it is still loading. While the next
      page loads, it has no answer again -->
 @if (products.hasValue()) {
@@ -9,7 +39,9 @@
     @for (product of result.content; track product.id) {
       <mat-card appearance="outlined">
         <mat-card-header>
-          <mat-card-title>{{ product.name }}</mat-card-title>
+          <mat-card-title>
+            <a [routerLink]="['/products', product.id]">{{ product.name }}</a>
+          </mat-card-title>
           <mat-card-subtitle>{{ product.category.name }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
