@@ -45,6 +45,7 @@ The details, decisions and every development step: [docs/PLAN.md](docs/PLAN.md).
 - JDK 25
 - Docker Desktop
 - For payments: a Stripe account in test mode and the Stripe CLI (see "Stripe (test mode)" below)
+- For the frontend: Node.js 24 with npm
 
 ## Infrastructure
 
@@ -203,6 +204,17 @@ One Swagger UI for the whole API, in the gateway: http://localhost:8080/swagger-
 order at the top). Each service describes its own API (`/v3/api-docs`); the gateway fetches the descriptions through
 `/api/docs/<service>`. "Try it out" sends the requests through the gateway. "Authorize" logs in with Keycloak
 (alice / alice for cart and order, bob / bob to change the catalog).
+
+## Frontend
+
+The Angular app is in `frontend/` (details in [frontend/README.md](frontend/README.md)). It calls the API through
+the gateway, so start the backend first.
+
+```shell
+cd frontend
+npm install      # the first time, and after package.json changes
+npm start        # http://localhost:4200
+```
 
 ## Build
 
