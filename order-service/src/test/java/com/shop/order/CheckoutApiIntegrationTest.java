@@ -305,8 +305,8 @@ class CheckoutApiIntegrationTest {
         return mvc.post().uri("/orders").with(alice()).header("Idempotency-Key", UUID.randomUUID()).exchange();
     }
 
-    // The OrderPlaced event of this order, read from orders.placed. Sending happens on the producer's own thread
-    // AFTER checkout has answered, so it may not be in Kafka yet: Awaitility polls again and again until it is
+    // The OrderPlaced event of this order, read from orders.placed. The outbox relay sends it a moment AFTER checkout
+    // has committed it (step 10.1), so it may not be in Kafka yet: Awaitility polls again and again until it is
     // there (or fails after 10 seconds). The topic also holds the events of earlier tests, so this one is picked by
     // its key. A new consumer group with "earliest" reads the topic from its start; Kafka's default, "latest",
     // would start AFTER the message that is already there and never see it

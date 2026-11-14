@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 10.1
+**Current step:** 10.2
 
 ---
 
@@ -598,7 +598,7 @@ catalog-service/src/main/java/com/shop/catalog/
 
 ### Phase 10: Reliability
 
-- [ ] **10.1 Transactional outbox in order-service**
+- [x] **10.1 Transactional outbox in order-service**
   Build: a Flyway `outbox_event` table; the event is saved in the same transaction as the order; a scheduled relay publishes it to Kafka.
   Learn: the dual-write problem, at-least-once publishing.
 

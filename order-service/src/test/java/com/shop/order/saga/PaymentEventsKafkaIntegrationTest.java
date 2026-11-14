@@ -5,17 +5,13 @@ import com.shop.order.OrderNotFoundException;
 import com.shop.order.OrderRepository;
 import com.shop.order.OrderStatus;
 import com.shop.order.TestcontainersConfiguration;
-import com.shop.order.event.OrderEventNotPublishedException;
-import com.shop.order.event.OrderEvents;
-import com.shop.order.event.OrderPaid;
+import com.shop.order.event.OutboxRepository;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -42,22 +38,19 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 
 // order's listener as it runs in production: each event goes through the test Kafka, Spring's consumer, the JSON
-// converter, the transaction and the error handler, and ends up in the orders table and in order's own topics, or in
-// a dead letter topic. All of that happens on the listener's thread, AFTER the test has sent the event, so the tests
-// wait with Awaitility until the order's status has changed. order's own event needs no waiting after that: it was
-// confirmed by Kafka BEFORE the new status was committed.
-// The spies (below) give this class a Spring context of its own: its own Postgres and Kafka, and the topics keep the
+// converter, the transaction and the error handler, and ends up in the orders table and in order's outbox (and from
+// there, through the relay, in order's own topics), or in a dead letter topic. All of that happens on other threads,
+// AFTER the test has sent the event, so the tests wait with Awaitility.
+// The spy (below) gives this class a Spring context of its own: its own Postgres and Kafka, and the topics keep the
 // messages of earlier tests, so every test uses its own orders
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class) // lets the test read what was logged
 class PaymentEventsKafkaIntegrationTest {
 
-    // order's own KafkaTemplate writes JSON, which would wrap the test's JSON text in quotes. The dead letters'
-    // template sends text exactly as given: the same bytes payment-service sends
+    // Spring Boot's KafkaTemplate sends plain text: exactly the bytes payment-service sends
     @Autowired
-    @Qualifier("deadLetterTemplate")
-    KafkaTemplate<String, Object> kafkaTemplate;
+    KafkaTemplate<String, String> kafkaTemplate;
 
     // Spring Boot's factory for Kafka consumers (key and value as plain text): the test reads what order published
     @Autowired
@@ -66,12 +59,12 @@ class PaymentEventsKafkaIntegrationTest {
     @Autowired
     OrderRepository orderRepository;
 
-    // The real beans, wrapped so that a test can make one call fail: the database or Kafka "away for a moment"
+    @Autowired
+    OutboxRepository outbox;
+
+    // The real bean, wrapped so that a test can make one call fail: the database "away for a moment"
     @MockitoSpyBean
     PaymentOutcomes outcomes;
-
-    @MockitoSpyBean
-    OrderEvents orderEvents;
 
     // ...and the order tells the rest of the shop, keyed by its id. OrderPaid's eventId comes from payment's event
     // id, its occurredAt is the payment's
@@ -84,7 +77,6 @@ class PaymentEventsKafkaIntegrationTest {
 
         await().untilAsserted(() -> assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID));
         List<ConsumerRecord<String, String>> published = publishedFor(order, "orders.paid");
-        assertThat(published).hasSize(1);
         assertThat(new JsonContent(published.getFirst().value())).isLenientlyEqualTo("""
                 {"eventId": "%s", "occurredAt": "2026-11-13T14:05:09Z", "orderId": %d, "customerId": "alice-id",
                  "customerEmail": "alice@example.com",
@@ -103,7 +95,6 @@ class PaymentEventsKafkaIntegrationTest {
 
         await().untilAsserted(() -> assertThat(statusOf(order)).isEqualTo(OrderStatus.CANCELLED));
         List<ConsumerRecord<String, String>> published = publishedFor(order, "orders.cancelled");
-        assertThat(published).hasSize(1);
         assertThat(new JsonContent(published.getFirst().value())).isLenientlyEqualTo("""
                 {"eventId": "%s", "occurredAt": "2026-11-13T14:36:00Z", "orderId": %d, "reason": "payment-expired"}
                 """.formatted(PaymentOutcomes.eventIdFor("order-cancelled", paymentEventId), order.getId()));
@@ -123,7 +114,7 @@ class PaymentEventsKafkaIntegrationTest {
                 .contains("Order " + order.getId() + " is already PAID: PaymentSucceeded"));
         assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID);
         assertThat(log.getOut()).doesNotContain("Order " + order.getId() + " cannot go from");
-        assertThat(publishedFor(order, "orders.paid")).hasSize(1);
+        assertThat(PublishedEvents.recorded(outbox, "orders.paid", order.getId())).hasSize(1);
     }
 
     // Three events that can never work, then a valid one right behind them: each bad one goes to its dead letter
@@ -160,7 +151,7 @@ class PaymentEventsKafkaIntegrationTest {
         assertThat(conflict.value()).isEqualTo(paidAfterCancelled);
         assertThat(header(conflict, "kafka_dlt-exception-cause-fqcn")).isEqualTo(IllegalStateException.class.getName());
         assertThat(statusOf(savedCancelled)).isEqualTo(OrderStatus.CANCELLED);
-        assertThat(publishedFor(savedCancelled, "orders.paid")).isEmpty();
+        assertThat(PublishedEvents.recorded(outbox, "orders.paid", savedCancelled.getId())).isEmpty();
 
         ConsumerRecord<String, String> broken = deadLetters.get(brokenKey);
         assertThat(broken.topic()).isEqualTo("payments.failed.order-service.DLT");
@@ -181,25 +172,6 @@ class PaymentEventsKafkaIntegrationTest {
 
         await().untilAsserted(() -> assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID));
         assertThat(triesOf(log, order)).isEqualTo(2);
-    }
-
-    // The first OrderPaid is not confirmed by Kafka: the transaction is rolled back, so the order is NOT left PAID
-    // without its event. The payment event is tried again, and then the order becomes PAID and its event is published,
-    // once. If PAID had been committed on the first try, the second would find it "already PAID", and OrderPaid would
-    // never be published
-    @Test
-    void whenKafkaDoesNotConfirmOrderPaidThePaymentEventIsRetried(CapturedOutput log) {
-        Order order = orderRepository.save(waitingForPayment());
-        doThrow(new OrderEventNotPublishedException("orders.paid for order " + order.getId() + " not confirmed", null))
-                .doCallRealMethod()
-                .when(orderEvents).publishAndWait(
-                        ArgumentMatchers.<OrderPaid>argThat(event -> event.orderId().equals(order.getId())));
-
-        send("payments.succeeded", order.getId(), paymentSucceededJson(UUID.randomUUID(), order.getId()));
-
-        await().untilAsserted(() -> assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID));
-        assertThat(triesOf(log, order)).isEqualTo(2);
-        assertThat(publishedFor(order, "orders.paid")).hasSize(1);
     }
 
     private void send(String topic, Object key, String json) {
@@ -239,8 +211,10 @@ class PaymentEventsKafkaIntegrationTest {
                 .count();
     }
 
+    // The order's one event in this topic, once the relay has sent it
     private List<ConsumerRecord<String, String>> publishedFor(Order order, String topic) {
-        return PublishedEvents.forOrder(consumerFactory, topic, order.getId());
+        return await().until(() -> PublishedEvents.forOrder(consumerFactory, topic, order.getId()),
+                published -> published.size() == 1);
     }
 
     // The messages with these keys, read from both dead letter topics. A new consumer group with "earliest" reads the

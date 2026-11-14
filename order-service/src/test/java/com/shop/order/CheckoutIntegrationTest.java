@@ -241,7 +241,7 @@ class CheckoutIntegrationTest {
         verify(customerCart, times(1)).getContents();
         verify(stockReservations, times(1)).reserve(anyLong(), any());
         verify(paymentPages, times(1)).open(anyLong(), anyList());
-        verify(orderEvents, times(1)).publish(any());
+        verify(orderEvents, times(1)).publish(any(OrderPlaced.class));
     }
 
     // The key of an attempt that is still a draft: its first request is running right now (a double click).
@@ -301,7 +301,7 @@ class CheckoutIntegrationTest {
         assertThat(theOnlyOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         verify(stockReservations, times(1)).reserve(anyLong(), any());
         verify(paymentPages, times(1)).open(anyLong(), anyList());
-        verify(orderEvents, times(1)).publish(any());
+        verify(orderEvents, times(1)).publish(any(OrderPlaced.class));
     }
 
     // A key is unique per customer: carol happening to use alice's key is simply another checkout
