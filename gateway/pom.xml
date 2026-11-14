@@ -39,6 +39,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Spring Security + checking JWT access tokens from Keycloak ("OAuth2 resource server"), like every service:
+             the gateway checks the token before it forwards a request (step 11.2) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
 
         <!-- ===== Only for tests (scope test: not inside the jar) ===== -->
         <!-- JUnit, AssertJ, Mockito + MockMvc for sending requests to the gateway in tests -->

@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 11.2
+**Current step:** 11.3
 
 ---
 
@@ -620,7 +620,7 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: `gateway` module (:8080), routes by resource (`/api/products/**` → `lb://catalog-service`, `/api/cart/**`, `/api/orders/**`); `.http` files switch to the gateway.
   Learn: edge services, route predicates and filters, finding services through Eureka.
 
-- [ ] **11.2 Gateway security and CORS**
+- [x] **11.2 Gateway security and CORS**
   Build: JWT check at the gateway; CORS for `http://localhost:4200`; `/internal/**` never routed.
   Learn: defense in depth, not exposing internal APIs.
 

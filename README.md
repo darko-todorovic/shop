@@ -150,7 +150,11 @@ forwards by path, without the `/api` prefix:
 | `/api/cart/**` | cart-service |
 | `/api/orders/**` | order-service |
 
-Anything else, `/internal/**` included, is a 404 at the gateway. Services call each other directly, not through it.
+Anything else, `/internal/**` included, never reaches a service. Services call each other directly, not through it.
+
+The gateway checks every token itself (as the services still do): without a valid one, only `GET` on products and
+categories gets through (401 otherwise). Roles stay the services' business. Browsers may call the API from
+`http://localhost:4200` (the Angular app, CORS); the allowed origins are in `config-repo/gateway-dev.properties`.
 
 Requests for every service are in `http/` (IntelliJ HTTP Client). Cart and order requests log in as `alice`
 (customer), catalog changes as `bob` (admin).

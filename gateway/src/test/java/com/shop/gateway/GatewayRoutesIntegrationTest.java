@@ -1,6 +1,7 @@
 package com.shop.gateway;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,8 +9,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -31,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // The gateway with its real routes, in front of three WireMock servers that play catalog, cart and order. Each test
 // sends a request to the gateway (MockMvc) and checks what arrived at the "service": which path, which method, which
 // headers and body. No Eureka: "simple discovery" tells the load balancer that catalog-service runs at WireMock's
-// address
+// address. No Keycloak either: the token decoder is a mock that knows one valid token (TestTokens)
 @SpringBootTest
 @AutoConfigureMockMvc
 class GatewayRoutesIntegrationTest {
@@ -55,6 +58,15 @@ class GatewayRoutesIntegrationTest {
 
     @Autowired
     MockMvcTester mvc;
+
+    // Replaces the decoder Spring Boot builds from Keycloak's address (step 11.2)
+    @MockitoBean
+    JwtDecoder jwtDecoder;
+
+    @BeforeEach
+    void tokens() {
+        TestTokens.decodeWith(jwtDecoder);
+    }
 
     // /api is taken off, the rest of the path and the query stay, and the answer comes back unchanged
     @Test
@@ -84,13 +96,13 @@ class GatewayRoutesIntegrationTest {
         cart.stubFor(put("/cart/items/1").willReturn(okJson("{\"items\": []}")));
 
         assertThat(mvc.put().uri("/api/cart/items/1")
-                .header("Authorization", "Bearer alices-token")
+                .header("Authorization", TestTokens.ALICE)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"quantity\": 2}"))
                 .hasStatusOk();
 
         cart.verify(putRequestedFor(urlEqualTo("/cart/items/1"))
-                .withHeader("Authorization", equalTo("Bearer alices-token"))
+                .withHeader("Authorization", equalTo(TestTokens.ALICE))
                 .withRequestBody(equalToJson("{\"quantity\": 2}")));
     }
 
@@ -105,7 +117,7 @@ class GatewayRoutesIntegrationTest {
                 .withBody("{\"id\": 42, \"status\": \"PENDING_PAYMENT\"}")));
 
         assertThat(mvc.post().uri("http://localhost:8080/api/orders")
-                .header("Authorization", "Bearer alices-token")
+                .header("Authorization", TestTokens.ALICE)
                 .header("Idempotency-Key", "7f3c2a90-5b1e-4c7d-9a2f-000000000001"))
                 .hasStatus(HttpStatus.CREATED)
                 .hasHeader("Location", "/orders/42")
@@ -130,13 +142,18 @@ class GatewayRoutesIntegrationTest {
                 .bodyJson().extractingPath("$.detail").isEqualTo("Product 999 not found");
     }
 
-    // /internal/** is for the services among themselves: no route leads there, with or without /api, so it does not
-    // exist from outside. The gateway answers 404 itself, and catalog never sees the request
+    // /internal/** is for the services among themselves, and cannot be reached from outside, even with a valid token.
+    // Outside /api it is refused by the security rules (step 11.2: 401 without a token, 403 with one); under /api no
+    // route leads there (404). Either way catalog and order never see the request
     @Test
     void internalEndpointsCannotBeReachedFromOutside() {
-        assertThat(mvc.post().uri("/internal/stock-reservations")).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.post().uri("/api/internal/stock-reservations")).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.post().uri("/api/internal/checkout-sessions")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/internal/stock-reservations")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.post().uri("/internal/stock-reservations").header("Authorization", TestTokens.ALICE))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.post().uri("/api/internal/stock-reservations").header("Authorization", TestTokens.ALICE))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/api/internal/checkout-sessions").header("Authorization", TestTokens.ALICE))
+                .hasStatus(HttpStatus.NOT_FOUND);
 
         catalog.verify(0, anyRequestedFor(anyUrl()));
         order.verify(0, anyRequestedFor(anyUrl()));
@@ -144,7 +161,7 @@ class GatewayRoutesIntegrationTest {
 
     @Test
     void aPathNoRouteKnowsIsA404() {
-        assertThat(mvc.get().uri("/api/payments")).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.get().uri("/products/1")).hasStatus(HttpStatus.NOT_FOUND); // only under /api
+        assertThat(mvc.get().uri("/api/payments").header("Authorization", TestTokens.ALICE))
+                .hasStatus(HttpStatus.NOT_FOUND);
     }
 }
