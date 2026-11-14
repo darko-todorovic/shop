@@ -1,0 +1,60 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--mat-sys-primary);
+}
+
+.status {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 16px;
+  font: var(--mat-sys-label-large);
+  background-color: var(--mat-sys-surface-container-high);
+
+  &.PAID {
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  &.CANCELLED {
+    background-color: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.note {
+  max-width: 640px;
+}
+
+.lines {
+  list-style: none;
+  padding: 0;
+  max-width: 640px;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 1fr 140px 100px;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.quantity,
+.line-total {
+  text-align: right;
+}
+
+.total {
+  max-width: 640px;
+  text-align: right;
+  font: var(--mat-sys-title-large);
+}
+
+.created {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}

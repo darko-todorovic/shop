@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.6
+**Current step:** 12.7
 
 ---
 
@@ -651,8 +651,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: view and change the cart; "Add to cart" on the product page; the cart's size as a badge in the toolbar (one `CartStore` shared by all three).
   Learn: shared state between components.
 
-- [ ] **12.6 Checkout**
-  Build: redirect to Stripe; success and cancel pages (the Stripe return URLs in `config-repo` point to :4200).
+- [x] **12.6 Checkout**
+  Build: "Checkout" on the cart page (`POST /orders` with an `Idempotency-Key`, the same key again only after no answer at all); redirect to Stripe; the order page (`/orders/:id`) is where Stripe returns (`?payment=success|cancelled`, the return URLs in `config-repo` point to :4200), with "Pay now" while the order waits for its payment.
   Learn: redirect-based payment flows.
 
 - [ ] **12.7 My orders**

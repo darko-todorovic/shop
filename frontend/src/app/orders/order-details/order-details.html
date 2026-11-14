@@ -1,0 +1,40 @@
+<a routerLink="/products" class="back">← Continue shopping</a>
+
+@if (order.hasValue()) {
+  @let item = order.value();
+  <h1>Order {{ item.id }}</h1>
+  <p [class]="'status ' + item.status">{{ statusLabel(item.status) }}</p>
+
+  <!-- Back from Stripe. Only Stripe's webhook to payment-service proves a payment, so "success" in the URL only
+       means the customer finished Stripe's page: the status changes when the shop has heard from Stripe -->
+  @if (payment() === 'success' && item.status === 'PENDING_PAYMENT') {
+    <p class="note">Thank you! The shop is confirming your payment with Stripe. This takes a few seconds.</p>
+  } @else if (payment() === 'success' && item.status === 'PAID') {
+    <p class="note">Thank you for your order! A confirmation email is on its way.</p>
+  } @else if (payment() === 'cancelled' && item.status === 'PENDING_PAYMENT') {
+    <p class="note">
+      The payment was cancelled. The order stays reserved for you until Stripe's payment page expires (30 minutes).
+    </p>
+  }
+  @if (item.checkoutUrl) {
+    <a matButton="filled" [href]="item.checkoutUrl">Pay now</a>
+  }
+
+  <ul class="lines">
+    @for (line of item.items; track line.productId) {
+      <li>
+        <span>{{ line.name }}</span>
+        <span class="quantity">{{ line.quantity }} × {{ line.unitPrice | currency: 'EUR' }}</span>
+        <span class="line-total">{{ line.lineTotal | currency: 'EUR' }}</span>
+      </li>
+    }
+  </ul>
+  <p class="total">Total: <strong>{{ item.total | currency: 'EUR' }}</strong></p>
+  <p class="created">Ordered on {{ item.createdAt | date: 'medium' }}</p>
+} @else if (notFound()) {
+  <p>This order does not exist.</p>
+} @else if (order.error()) {
+  <p class="error">The order could not be loaded. Is the gateway running?</p>
+} @else {
+  <p>Loading the order…</p>
+}

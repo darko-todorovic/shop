@@ -29,6 +29,12 @@
       }
     </ul>
     <p class="total">Total: <strong>{{ cart.total | currency: 'EUR' }}</strong></p>
+    <div class="checkout">
+      @if (checkoutError(); as error) {
+        <p class="error">{{ error }}</p>
+      }
+      <button matButton="filled" [disabled]="busy()" (click)="checkout(cart)">Checkout</button>
+    </div>
   } @else {
     <p>Your cart is empty. <a routerLink="/products">Find something you like</a>.</p>
   }
