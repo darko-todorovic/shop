@@ -1,4 +1,6 @@
 # order-service requests. Choose the "local" environment at the top of the editor, then click ▶ next to a request.
+# Since step 11.1 every request goes through the gateway: {{order}} is http://localhost:8080/api, and the gateway
+# forwards it to order-service. {{orderService}} reaches the service directly (actuator, internal endpoints).
 # Orders need the customer role: the "customer" login (alice/alice), like in cart.http.
 # With the dev profile, order-service starts with four demo orders (db/dev/V1_1__insert_demo_orders.sql):
 # 1, 3 and 4 are alice's, 2 belongs to another customer.
@@ -40,7 +42,7 @@ Authorization: Bearer {{$auth.token("shop-web")}}
 GET {{order}}/orders
 
 ### Is order running? Public, no token -> {"status":"UP"}
-GET {{order}}/actuator/health
+GET {{orderService}}/actuator/health
 
 ### ===== Checkout (step 6.6). Needs cart, catalog AND payment running too =====
 # Fill alice's cart first (cart.http, e.g. "Put product 1 into the cart"). Checkout then:

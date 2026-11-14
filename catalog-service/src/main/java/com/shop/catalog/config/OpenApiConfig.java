@@ -7,9 +7,12 @@ import io.swagger.v3.oas.models.security.OAuthFlow;
 import io.swagger.v3.oas.models.security.OAuthFlows;
 import io.swagger.v3.oas.models.security.Scopes;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
 
 @Configuration
 public class OpenApiConfig {
@@ -37,6 +40,9 @@ public class OpenApiConfig {
                         .title("Catalog API")
                         .version("1")
                         .description("Products, categories and stock of the shop"))
+                // Where the operations are called: through the gateway (step 11.3). A relative address, so Swagger UI
+                // completes it with its own: http://localhost:8080/api/products/1 from the gateway's page
+                .servers(List.of(new Server().url("/api").description("Through the gateway")))
                 .components(new Components().addSecuritySchemes(KEYCLOAK, keycloak));
     }
 }

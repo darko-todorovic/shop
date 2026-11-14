@@ -187,6 +187,26 @@ class CheckoutApiIntegrationTest {
         assertThat(event.headers().lastHeader("__TypeId__")).isNull();
     }
 
+    // Behind the gateway (step 11.1): the gateway tells order where the request really went (X-Forwarded-*), and the
+    // new order's Location points there (http://localhost:8080/api/orders/42), not to order's own address
+    @Test
+    void behindTheGatewayTheLocationPointsToTheGateway() {
+        cartContains("""
+                [{"productId": 25, "name": "Chess Set", "unitPrice": 59.00, "quantity": 1, "lineTotal": 59.00}]
+                """);
+
+        MvcTestResult result = mvc.post().uri("/orders").with(alice())
+                .header("Idempotency-Key", UUID.randomUUID())
+                .header("X-Forwarded-Proto", "http")
+                .header("X-Forwarded-Host", "localhost:8080")
+                .header("X-Forwarded-Prefix", "/api")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result.getResponse().getHeader("Location"))
+                .isEqualTo("http://localhost:8080/api/orders/" + theOnlyOrder().getId());
+    }
+
     @Test
     void anEmptyCartReachesNeitherKeycloakNorCatalog() {
         cartContains("[]");

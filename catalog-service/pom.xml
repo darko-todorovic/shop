@@ -39,11 +39,11 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- OpenAPI description generated from our code (/v3/api-docs) + Swagger UI (/swagger-ui.html).
-             No version here: it comes from dependencyManagement in the root pom.xml -->
+        <!-- OpenAPI description generated from our code (/v3/api-docs). The web page for it (Swagger UI) is the
+             gateway's, for all services together (step 11.3). No version here: it comes from the root pom.xml -->
         <dependency>
             <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
         </dependency>
 
         <!-- Bean Validation (Hibernate Validator): @NotBlank, @Size, ... on request DTOs -->

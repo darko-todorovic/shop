@@ -938,7 +938,7 @@
       "clientAuthenticatorType": "client-secret",
       "redirectUris": [
         "http://localhost:9999/callback",
-        "http://localhost:8081/swagger-ui/oauth2-redirect.html"
+        "http://localhost:8080/swagger-ui/oauth2-redirect.html"
       ],
       "webOrigins": [
         "+"

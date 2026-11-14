@@ -23,6 +23,8 @@ public class SecurityConfig {
                         // The other management endpoints, such as POST /actuator/refresh, change how the service
                         // runs: admins only
                         .requestMatchers("/actuator/**").hasRole("admin")
+                        // The API description is public: the gateway's Swagger UI reads it (step 11.3)
+                        .requestMatchers("/v3/api-docs/**").permitAll()
                         // Everything else needs the customer role. An admin is not a customer: 403
                         .anyRequest().hasRole("customer"))
                 // Accept "Authorization: Bearer <JWT>" and check the token (signature, issuer, expiry)
