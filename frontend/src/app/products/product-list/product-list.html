@@ -1,10 +1,12 @@
 <h1>Products</h1>
 
-<!-- A resource is in one of three situations: it has the answer, it failed, or it is still loading -->
+<!-- A resource is in one of three situations: it has the answer, it failed, or it is still loading. While the next
+     page loads, it has no answer again -->
 @if (products.hasValue()) {
+  @let result = products.value();
   <div class="products">
     <!-- track: how Angular recognizes the same product between two renders, so it reuses its card -->
-    @for (product of products.value().content; track product.id) {
+    @for (product of result.content; track product.id) {
       <mat-card appearance="outlined">
         <mat-card-header>
           <mat-card-title>{{ product.name }}</mat-card-title>
@@ -21,9 +23,19 @@
         </mat-card-footer>
       </mat-card>
     } @empty {
-      <p>No products yet.</p>
+      <p>No products found.</p>
     }
   </div>
+
+  <!-- Shows what catalog actually returned: its page number, its page size and the total number of products -->
+  <mat-paginator
+    [length]="result.page.totalElements"
+    [pageIndex]="result.page.number"
+    [pageSize]="result.page.size"
+    [pageSizeOptions]="[12, 24, 48]"
+    (page)="changePage($event)"
+    aria-label="Choose a page of products"
+  />
 } @else if (products.error()) {
   <p class="error">The products could not be loaded. Is the gateway running?</p>
 } @else {

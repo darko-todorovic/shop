@@ -2,7 +2,7 @@
 
 An e-commerce learning project built from microservices. We build it **step by step**, and each step is small enough to study every line.
 
-**Current step:** 12.2
+**Current step:** 12.3
 
 ---
 
@@ -635,8 +635,8 @@ catalog-service/src/main/java/com/shop/catalog/
   Build: an Angular app in `frontend/` (Angular 22: standalone, zoneless, Vitest), dev server on :4200; Angular Material with a toolbar around the pages.
   Learn: the Angular CLI, project structure, standalone components, signals.
 
-- [ ] **12.2 Product list**
-  Build: a product service with `HttpClient`, routing, a product list page with paging.
+- [x] **12.2 Product list**
+  Build: a product service with `httpResource`, routing (the page loaded lazily), a product list page with paging; the page number lives in the URL (`?page=1&size=12`).
   Learn: components, routing, calling an API.
 
 - [ ] **12.3 Product details, filter, search**
