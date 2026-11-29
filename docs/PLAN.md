@@ -678,4 +678,4 @@ catalog-service/src/main/java/com/shop/catalog/
 - Distributed tracing: Micrometer Tracing + OpenTelemetry + Jaeger, following one checkout across all services and Kafka
 - Spring Cloud Bus: refresh the settings of all services at once through Kafka
 - Docker images for the services; running the whole system in Docker
-- CI with GitHub Actions (build + tests)
+- CI with GitHub Actions (build + tests): `.github/workflows/ci.yml`, two parallel jobs (backend with Maven and Testcontainers, frontend with Vitest and a production build) on every pull request and every push to `main`
