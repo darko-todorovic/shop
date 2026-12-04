@@ -67,3 +67,43 @@ jobs:
       # The production build also checks the bundle size budgets in angular.json
       - name: Production build
         run: npm run build
+
+  # CD: package config-server as a container image and publish it to GitHub's registry (ghcr.io)
+  config-server-image:
+    name: Image (config-server)
+    # Waits for both CI jobs, and is skipped if either of them failed: only tested code becomes an image
+    needs: [backend, frontend]
+    # Only for code that reached main, never for a pull request: unreviewed code must not be published
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # What this job's GITHUB_TOKEN may do: read the code, and write packages (images). Nothing else
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # ghcr.io/<owner>/<image>. Registry names must be lowercase, and "darko-todorovic" already is
+      IMAGE: ghcr.io/${{ github.repository_owner }}/shop-config-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      # Only the jar: the backend job already ran every test on this exact commit
+      - name: Build the jar
+        run: ./mvnw --batch-mode -pl config-server package -DskipTests
+
+      # GITHUB_TOKEN: a password GitHub creates for each run and deletes afterwards. You never see or store it
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      # Two tags for the same image: the commit (short hash, never changes) and "latest" (moves to the newest)
+      - name: Build the image
+        run: docker build --tag "$IMAGE:${GITHUB_SHA::7}" --tag "$IMAGE:latest" config-server
+
+      - name: Push the image
+        run: docker push --all-tags "$IMAGE"
