@@ -33,7 +33,7 @@ describe('App', () => {
     const toolbar = await render();
 
     const brand = toolbar.querySelector('a.brand');
-    expect(brand?.textContent).toContain('Shop');
+    expect(brand?.textContent).toContain('Prodavnica');
     expect(brand?.getAttribute('href')).toBe('/');
   });
 
