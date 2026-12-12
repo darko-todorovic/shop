@@ -6,6 +6,7 @@ on:
   pull_request:          # every pull request (and every new push to its branch), before it is merged
   push:
     branches: [main]     # after a merge: is main still green?
+    tags: ['v*']         # a version tag (v1.0.0): test it, publish the image as 1.0.0, create a GitHub Release
   workflow_dispatch:     # a "Run workflow" button in the Actions tab
 
 jobs:
@@ -73,8 +74,9 @@ jobs:
     name: Image (config-server)
     # Waits for both CI jobs, and is skipped if either of them failed: only tested code becomes an image
     needs: [backend, frontend]
-    # Only for code that reached main, never for a pull request: unreviewed code must not be published
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Only for code that reached main or a version tag, never for a pull request: unreviewed code must not be
+    # published. github.ref is "refs/heads/main" for the branch, "refs/tags/v1.0.0" for a tag
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # What this job's GITHUB_TOKEN may do: read the code, and write packages (images). Nothing else
@@ -101,9 +103,38 @@ jobs:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
 
-      # Two tags for the same image: the commit (short hash, never changes) and "latest" (moves to the newest)
+      # Image tags: always the commit (short hash, never changes); for main also "latest" (moves to the newest);
+      # for a version tag the version without its "v" (v1.0.0 → 1.0.0), which also never changes
       - name: Build the image
-        run: docker build --tag "$IMAGE:${GITHUB_SHA::7}" --tag "$IMAGE:latest" config-server
+        run: |
+          TAGS=(--tag "$IMAGE:${GITHUB_SHA::7}")
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then TAGS+=(--tag "$IMAGE:latest"); fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAGS+=(--tag "$IMAGE:${GITHUB_REF_NAME#v}"); fi
+          echo "Image tags: ${TAGS[*]}"
+          docker build "${TAGS[@]}" config-server
 
       - name: Push the image
         run: docker push --all-tags "$IMAGE"
+
+  # A release page on GitHub for a version tag: what changed since the previous release, and where the image is
+  release:
+    name: GitHub Release
+    needs: config-server-image          # only after the version's image is published
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write                   # a release is written to the repository
+    steps:
+      # gh: GitHub's command line tool, already installed on the runner. It reads its token from GH_TOKEN.
+      # --generate-notes: GitHub writes the notes itself, from the pull requests merged since the previous release.
+      # --verify-tag: refuse to create a release for a tag that does not exist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          --repo "$GITHUB_REPOSITORY"
+          --title "$GITHUB_REF_NAME"
+          --generate-notes
+          --verify-tag
